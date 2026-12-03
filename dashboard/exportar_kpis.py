@@ -451,6 +451,42 @@ def costo_inmaterial(fila):
     return total > 0 and abs(c) < abs(g)
 
 
+def costo_inmaterial_al_cierre(serie):
+    """¿El margen bruto deja de ser interpretable en esta entidad? (para el
+    aviso de arriba de la pantalla)
+
+    Se mira la SUMA de los doce meses que terminan en el último mes CERRADO,
+    no el último mes de la serie. El último mes suele estar a medio registrar:
+    sin su costo, el costo del servicio sale chico contra el gasto y el aviso
+    decía que el margen del Grupo "no es interpretable" justo cuando la tabla
+    de doce meses daba un margen bruto perfectamente normal. Un mes suelto
+    también lo hace saltar por un solo asiento tardío.
+    Devuelve (inmaterial, periodo en que termina la ventana)."""
+    filas = [f for f in serie if not f.get('es_apertura')]
+    cerrados = [i for i, f in enumerate(filas)
+                if not f.get('mes_incompleto') and f.get('costo_servicio') is not None]
+    if not cerrados:
+        return False, None
+    fin = cerrados[-1]
+    ventana = filas[max(0, fin - 11):fin + 1]
+    agg = {'costo_servicio': _sumar([f.get('costo_servicio') for f in ventana]),
+           'gastos_operacion': _sumar([f.get('gastos_operacion') for f in ventana])}
+    return costo_inmaterial(agg), filas[fin]['periodo']
+
+
+def aviso_costo_inmaterial(series):
+    """El aviso de arriba de la pantalla, o None si ninguna entidad lo amerita."""
+    inmateriales = sorted(c for c, s in series.items()
+                          if costo_inmaterial_al_cierre(s)[0])
+    if not inmateriales:
+        return None
+    return (f'El margen bruto no es interpretable en {", ".join(inmateriales)}: '
+            f'en sus últimos doce meses cerrados, su costo del servicio es menor '
+            f'que sus gastos de operación: casi todo lo que gasta no es costo de '
+            f'prestar el servicio, y su margen bruto no se puede comparar con el '
+            f'de las demás.')
+
+
 # ---------------------------------------------------------------------------
 def _preparar(filas, supuestos, interco, conv, entradas, empresa):
     """Cada mes listo para derivar: con sus entradas manuales, sus supuestos y
@@ -854,13 +890,9 @@ def main():
             f'empresas del grupo no les quedan ventas a terceros contra las '
             f'cuales medirlos. No es un dato faltante; es que la razón no '
             f'aplica a una empresa que opera hacia adentro del grupo.')
-    inmateriales = sorted({c for c, s in salida['series'].items()
-                           if s and s[-1].get('costo_inmaterial')})
-    if inmateriales:
-        salida['avisos'].append(
-            f'El margen bruto no es interpretable en {", ".join(inmateriales)}: '
-            f'su costo de ventas es menor que sus gastos de operación, así que '
-            f'sale cerca del 100% y no se puede comparar con nada.')
+    aviso = aviso_costo_inmaterial(salida['series'])
+    if aviso:
+        salida['avisos'].append(aviso)
     # Si el capital propio sale más barato que la deuda, los supuestos están
     # al revés. No es un error de cálculo —la fórmula da lo que tiene que dar—
     # pero sí una señal de que alguien capturó algo raro, y sin decirlo el WACC

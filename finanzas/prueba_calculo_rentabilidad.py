@@ -260,9 +260,38 @@ def prueba_tabla_en_pantalla():
     assert out['mal'], 'un peso de diferencia no puso el pie en rojo'
 
 
+def prueba_aviso_margen_al_cierre():
+    """El aviso «margen bruto no interpretable» se decide con los doce meses
+    que terminan en el último mes CERRADO, no con un mes a medio registrar."""
+    sys.path.insert(0, os.path.join(RAIZ, 'dashboard'))
+    import exportar_kpis as ek
+
+    def serie(meses):
+        return [{'periodo': f'2030-{i + 1:02d}', 'costo_servicio': cs,
+                 'gastos_operacion': go, 'mes_incompleto': inc}
+                for i, (cs, go, inc) in enumerate(meses)]
+    # Un grupo sano cuyo último mes aún no trae su costo: NO se avisa.
+    grupo = serie([(800, 200, False)] * 11 + [(10, 90, True)])
+    assert ek.costo_inmaterial_al_cierre(grupo) == (False, '2030-11')
+    assert ek.costo_inmaterial(grupo[-1]), 'el mes suelto sí lo parecía'
+    # Una empresa sin costo del servicio: SÍ se avisa, aunque el mes cierre.
+    admin = serie([(0, 300, False)] * 12)
+    assert ek.costo_inmaterial_al_cierre(admin) == (True, '2030-12')
+    # Un mes con costo alto no tapa once sin costo: cuenta la suma.
+    assert ek.costo_inmaterial_al_cierre(serie([(0, 300, False)] * 11
+                                               + [(900, 10, False)]))[0]
+    # Sin un solo mes cerrado no hay base para decir nada.
+    assert ek.costo_inmaterial_al_cierre(serie([(0, 300, True)] * 3)) == (False, None)
+    # El aviso nombra solo a quien lo amerita, y nada si nadie.
+    aviso = ek.aviso_costo_inmaterial({'GRUPO': grupo, 'ADMIN': admin})
+    assert aviso and 'ADMIN' in aviso and 'GRUPO' not in aviso, aviso
+    assert ek.aviso_costo_inmaterial({'GRUPO': grupo}) is None
+
+
 def correr() -> bool:
     casos = [prueba_un_solo_renglon, prueba_igual_que_lo_publicado, prueba_grupo,
-             prueba_verificacion_atrapa, prueba_tabla_en_pantalla]
+             prueba_verificacion_atrapa, prueba_tabla_en_pantalla,
+             prueba_aviso_margen_al_cierre]
     fallos = 0
     for p in casos:
         try:
