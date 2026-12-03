@@ -639,14 +639,58 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .rcconf[data-e="Rojo"]{color:var(--sem-bad)}
 .rcnota{font-size:11px;color:var(--muted);margin:10px 18px 0;line-height:1.5}
 .rcacc{margin:12px 18px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.rcdet{margin:0 18px 18px;overflow-x:auto}
-.rcdet td.num,.rcdet th.num{text-align:right;font-family:var(--mono);
-  font-variant-numeric:tabular-nums;white-space:nowrap}
-.rcdet tr.sin td{color:var(--sem-bad)}
-.rcdet tfoot td{font-weight:600;border-top:1px solid var(--line-2)}
 .rcreglas select,.rcreglas input[type=text]{font:inherit;font-size:11.5px;max-width:100%}
 .rcreglas input[type=text]{width:100%}
 .rcpend{margin-top:10px;font-size:11.5px}
+/* Cálculo de rentabilidad: tabla que se abre por niveles. Los grupos copian el
+   aspecto de las tablas de HopDesk: ▶/▼ con cuántas filas trae, fila de grupo
+   con fondo y peso 600, miembros con sangría. */
+.rtbarra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 18px 10px;
+  font-size:11.5px;color:var(--ink-2)}
+.rtwrap{margin:0 18px;overflow-x:auto;border:1px solid var(--line-2);border-radius:8px}
+.rttab{width:100%;border-collapse:collapse;font-size:12px}
+.rttab th{position:sticky;top:0;text-align:right;font-size:10px;font-weight:600;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.05em;padding:7px 8px;background:var(--surface-2);
+  border-bottom:1px solid var(--line);white-space:nowrap;cursor:default}
+.rttab td{padding:5px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.rttab td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.rttab td.pct,.rttab th.pct{color:var(--muted);font-size:10.5px;padding-left:2px}
+.rttab th.ic,.rttab td.ic{border-left:1px solid var(--line-2)}
+.rttab th.grupo,.rttab td.grupo{border-left:1px solid var(--line)}
+.rttab th.sel{color:var(--accent)}
+/* Primera columna fija: al desplazar de lado siempre se sabe qué renglón es. */
+.rttab th:first-child,.rttab td:first-child{position:sticky;left:0;z-index:2;text-align:left;
+  background:var(--surface);min-width:24em;max-width:30em;white-space:normal}
+.rttab th:first-child{background:var(--surface-2);z-index:3}
+.rttab tr.rt-grupo td{background:var(--surface-2);font-weight:600}
+.rttab tr.rt-sub td{font-weight:700;border-top:1.5px solid var(--line);background:var(--surface)}
+.rttab tr.rt-memo td{font-style:italic;color:var(--ink-2)}
+.rttab tr.rt-miembro td{font-size:11.5px}
+.rttab tbody tr:hover td{background:var(--surface-2)}
+.rt-abrir{font:inherit;font-size:.75em;border:0;background:none;color:var(--muted);cursor:pointer;
+  padding:0 4px 0 0;line-height:1;vertical-align:middle;width:1.4em;text-align:left}
+.rt-abrir:hover{color:var(--accent)}
+.rt-hoja{display:inline-block;width:1.4em}
+.rt-n{color:var(--muted);font-size:.8em;font-weight:600;margin-right:5px}
+.rt-expl{display:block;font-size:10.5px;color:var(--muted);font-weight:400;font-style:normal;
+  margin-top:2px;line-height:1.4}
+.rt-conf{font-size:10.5px;font-weight:600}
+.rt-conf[data-e="Verde"]{color:var(--sem-ok)}
+.rt-conf[data-e="Amarillo"]{color:var(--sem-warn)}
+.rt-conf[data-e="Rojo"]{color:var(--sem-bad)}
+.rt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rttab tr.rt-pie td{position:static;max-width:none;overflow:visible;white-space:normal;font-weight:600;
+  font-size:11.5px;color:var(--sem-ok)}
+.rttab tr.rt-pie.mal td{color:var(--sem-bad)}
+/* El texto del pie se queda a la vista aunque la tabla se desplace de lado. */
+.rt-pie-t{position:sticky;left:8px;display:inline-block;max-width:min(60em,calc(100vw - 72px))}
+.rtnotas{margin:8px 18px 16px}
+.rtnotas .note{margin:4px 0}
+@media (max-width:640px){
+  .rtbarra,.rtnotas{margin-left:12px;margin-right:12px}
+  .rtwrap{margin:0 12px}
+  .rttab th:first-child,.rttab td:first-child{min-width:11em;max-width:46vw}
+}
 .tblwrap{border-top:1px solid var(--line-2);overflow-x:auto}
 .kptab{width:100%;border-collapse:collapse;font-size:12.5px}
 .kptab th{text-align:left;font-size:10px;font-weight:600;color:var(--muted);
@@ -1085,6 +1129,13 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
       <p data-i18n="rc.s">Costo del servicio deducido de cada cuenta, con su confianza</p>
     </div><div class="card-tools"></div></div>
     <div id="kpRent"></div>
+  </section>
+  <section class="card" id="kpCalcCard">
+    <div class="card-h"><div class="t">
+      <h2><span data-i18n="rt.t">Cálculo de rentabilidad</span><button class="help" type="button" data-help="rt.help">?</button></h2>
+      <p data-i18n="rt.s">De los ingresos a la utilidad neta, por empresa y Grupo. Cada renglón se abre en categoría, cuenta y regla.</p>
+    </div><div class="card-tools"></div></div>
+    <div id="kpCalc"></div>
   </section>
   <section class="card" id="kpSerieCard">
     <div class="card-h"><div class="t">
@@ -2152,13 +2203,31 @@ const I18N = {
     'rc.icdesfase':'IC en desfase de facturas','rc.icdesfase.n':'Facturado por una empresa y aún no registrado por la otra',
     'rc.conf.badge':'Confianza del costo {v}',
     'rc.nota':'Cifra inferida por el detective de costos (reglas versión {v}). Estados Financieros muestra el costo tal como se registró en la contabilidad. Desde dic-2026 la PTU se presenta como gasto de personal, con todo el histórico recalculado igual.',
-    'rc.ver':'Ver de dónde sale','rc.ocultar':'Ocultar detalle','rc.irreglas':'Revisar reglas',
+    'rc.ver':'Ver de dónde sale','rc.irreglas':'Revisar reglas',
     'rc.det.sinmeses':'No hay doce meses de historia para este corte.',
-    'rc.det.empresa':'Empresa','rc.det.cuenta':'Cuenta','rc.det.nombre':'Nombre','rc.det.monto':'Monto',
-    'rc.det.cat':'Categoría','rc.det.conf':'Confianza','rc.det.regla':'Regla','rc.det.porque':'Por qué',
+    'rc.det.cuenta':'Cuenta','rc.det.cat':'Categoría','rc.det.conf':'Confianza','rc.det.porque':'Por qué',
     'rc.det.operativa':'operativa','rc.det.ic':'intercompañía',
-    'rc.det.elim':'Eliminación intercompañía','rc.det.total':'Costo del servicio',
-    'rc.det.cuadra':'Cuadra con el costo publicado.','rc.det.nocuadra':'No cuadra con el costo publicado ({p}): revisar.',
+    'rt.t':'Cálculo de rentabilidad',
+    'rt.s':'De los ingresos a la utilidad neta, por empresa y Grupo. Cada renglón se abre en categoría, cuenta y regla.',
+    'rt.help':'El cálculo completo, de los ingresos a la utilidad neta, con las mismas cifras que el resto del tablero. Cada renglón se abre en categoría, luego en cuenta (número y nombre) y al final en la regla que la clasificó, con su confianza, su porqué y su lugar en el catálogo. Cada cifra lleva el signo de su efecto en la utilidad: lo que resta va entre paréntesis, y cada nivel abierto suma exactamente su renglón. El costo del servicio es por función e incluye la depreciación de los equipos con que se presta; por eso, antes del EBITDA, esa depreciación se suma de vuelta. La columna Eliminación IC quita lo que las empresas se facturaron entre sí y que empareja; la utilidad no cambia. La base y el corte son los de la barra de arriba. Al pie se comprueba contra el Estado de Resultados, al peso.',
+    'rt.base':'{b} al corte {p}. Cambia con la barra de arriba.',
+    'rt.abrirtodo':'Abrir todo','rt.cerrartodo':'Cerrar todo','rt.abrir':'Abrir o cerrar',
+    'rt.col.concepto':'Concepto','rt.col.ic':'Eliminación IC','rt.col.grupo':'Grupo','rt.col.conf':'Confianza',
+    'rt.r.ing':'Ingresos','rt.r.cs':'Costo del servicio (por función)','rt.r.ub':'Utilidad bruta',
+    'rt.r.go':'Gasto de operación','rt.r.masdya':'más: D&A dentro del costo del servicio',
+    'rt.r.ebitda':'EBITDA','rt.r.nr':'de ella: partidas no recurrentes',
+    'rt.r.dya':'Depreciación y amortización','rt.r.uo':'Utilidad de operación',
+    'rt.r.fin':'Resultado financiero y otros','rt.r.imp':'Impuestos a la utilidad','rt.r.un':'Utilidad neta',
+    'rt.sub.administrativa':'administrativa',
+    'rt.elim':'Eliminación intercompañía (lo que empareja)',
+    'rt.origen.cliente':'regla del cliente','rt.origen.fabrica':'regla de fábrica',
+    'rt.sinregla':'Sin regla: ninguna la reconoce','rt.ruta':'en el catálogo: {r}',
+    'rt.cuadra':'Cuadra con el Estado de Resultados al peso: ingresos, costo del servicio, EBITDA y utilidad neta, en cada empresa y en el Grupo.',
+    'rt.nocuadra':'No cuadra con el Estado de Resultados: {d}.',
+    'rt.nocomp':'{e} sin cifra publicada de {r} para comparar',
+    'rt.signo':'Cada cifra con el signo de su efecto en la utilidad: lo que resta va entre paréntesis. El % es sobre los ingresos de su propia columna. La confianza es la parte del monto clasificada con reglas de confianza alta o confirmada; en una regla, su nivel.',
+    'rt.incompleto':'Incluye meses que todavía no cierran ({m}): les falta el asiento de depreciación, así que el EBITDA sale más alto de lo que va a quedar.',
+    'rt.sindatos':'Este tablero todavía no trae el cálculo por cuenta. Aparece en la siguiente actualización de datos.',
     'rc.cat.nr':'No recurrente',
     'rc.nr':'Partidas no recurrentes','rc.nr.n':'Dentro del EBITDA; se revelan aparte (activo fijo, no deducibles)',
     'rc.cat.cd':'Costo directo','rc.cat.go':'Gasto de operación','rc.cat.dya':'D&A','rc.cat.fin':'Financiero',
@@ -2724,13 +2793,31 @@ const I18N = {
     'rc.icdesfase':'IC invoice timing gap','rc.icdesfase.n':'Invoiced by one company and not yet booked by the other',
     'rc.conf.badge':'Cost confidence {v}',
     'rc.nota':'Figure inferred by the cost detective (rules version {v}). Financial Statements shows cost as recorded in the books. Since Dec-2026 employee profit sharing is presented as a personnel expense, with all history recalculated the same way.',
-    'rc.ver':'See where it comes from','rc.ocultar':'Hide detail','rc.irreglas':'Review rules',
+    'rc.ver':'See where it comes from','rc.irreglas':'Review rules',
     'rc.det.sinmeses':'There are not twelve months of history for this period.',
-    'rc.det.empresa':'Company','rc.det.cuenta':'Account','rc.det.nombre':'Name','rc.det.monto':'Amount',
-    'rc.det.cat':'Category','rc.det.conf':'Confidence','rc.det.regla':'Rule','rc.det.porque':'Why',
+    'rc.det.cuenta':'Account','rc.det.cat':'Category','rc.det.conf':'Confidence','rc.det.porque':'Why',
     'rc.det.operativa':'operating','rc.det.ic':'intercompany',
-    'rc.det.elim':'Intercompany elimination','rc.det.total':'Cost of service',
-    'rc.det.cuadra':'Matches the published cost.','rc.det.nocuadra':'Does not match the published cost ({p}): review.',
+    'rt.t':'Profitability calculation',
+    'rt.s':'From revenue to net income, by company and Group. Each line opens into category, account and rule.',
+    'rt.help':'The full calculation, from revenue to net income, with the same figures as the rest of the dashboard. Each line opens into category, then account (number and name), and finally the rule that classified it, with its confidence, its reason and its place in the chart of accounts. Every figure carries the sign of its effect on profit: what subtracts is in parentheses, and each open level adds up exactly to its line. Cost of service is by function and includes depreciation of the equipment used to deliver it; that is why, before EBITDA, that depreciation is added back. The IC elimination column removes what the companies invoiced each other and that matches; profit does not change. Basis and period are those of the bar above. The footer checks it against the Income Statement, to the peso.',
+    'rt.base':'{b} to {p}. Changes with the bar above.',
+    'rt.abrirtodo':'Expand all','rt.cerrartodo':'Collapse all','rt.abrir':'Expand or collapse',
+    'rt.col.concepto':'Line','rt.col.ic':'IC elimination','rt.col.grupo':'Group','rt.col.conf':'Confidence',
+    'rt.r.ing':'Revenue','rt.r.cs':'Cost of service (by function)','rt.r.ub':'Gross profit',
+    'rt.r.go':'Operating expense','rt.r.masdya':'plus: D&A inside cost of service',
+    'rt.r.ebitda':'EBITDA','rt.r.nr':'of which: non-recurring items',
+    'rt.r.dya':'Depreciation and amortization','rt.r.uo':'Operating income',
+    'rt.r.fin':'Financial result and other','rt.r.imp':'Income taxes','rt.r.un':'Net income',
+    'rt.sub.administrativa':'administrative',
+    'rt.elim':'Intercompany elimination (matched)',
+    'rt.origen.cliente':'client rule','rt.origen.fabrica':'built-in rule',
+    'rt.sinregla':'No rule: none recognizes it','rt.ruta':'in the chart of accounts: {r}',
+    'rt.cuadra':'Matches the Income Statement to the peso: revenue, cost of service, EBITDA and net income, for each company and the Group.',
+    'rt.nocuadra':'Does not match the Income Statement: {d}.',
+    'rt.nocomp':'{e} has no published {r} to compare',
+    'rt.signo':'Each figure carries the sign of its effect on profit: what subtracts is in parentheses. The % is over the revenue of its own column. Confidence is the share of the amount classified with high or confirmed confidence rules; on a rule, its level.',
+    'rt.incompleto':'Includes months that have not closed yet ({m}): the depreciation entry is missing, so EBITDA comes out higher than it will end up.',
+    'rt.sindatos':'This dashboard does not include the account-level calculation yet. It appears with the next data refresh.',
     'rc.cat.nr':'Non-recurring',
     'rc.nr':'Non-recurring items','rc.nr.n':'Inside EBITDA; disclosed separately (fixed assets, non-deductible)',
     'rc.cat.cd':'Direct cost','rc.cat.go':'Operating expense','rc.cat.dya':'D&A','rc.cat.fin':'Financial',
@@ -5503,12 +5590,12 @@ function ajRenderEntradas(){
      · lo registrado al lado de lo inferido, para que nadie confunda uno con
        otro;
      · en el Grupo, la intercompañía que no empareja, separada por causa;
-     · y "de dónde sale": cuenta → regla → porqué, que suma exactamente el
-       costo publicado.
+     · y "de dónde sale": lleva al Cálculo de rentabilidad, con el costo del
+       servicio abierto en categoría → cuenta → regla.
    Las bandas del semáforo de confianza: verde desde 90 %, ámbar desde 70 %.
    Son el criterio documentado en finanzas/CRITERIOS_DETECTIVE.md. */
 const RC_BANDAS = [0.90, 0.70];
-const RC = {abierto: false, reglasConfig: null, pendientes: [], envio: 0, espera: null};
+const RC = {reglasConfig: null, pendientes: [], envio: 0, espera: null};
 
 function rcCat(c){
   switch (c){
@@ -5597,59 +5684,321 @@ function kpRentPintar(){
     </div>
     <p class="rcnota">${ajEsc(t('rc.nota', {v: version}))}</p>
     <div class="rcacc">
-      <button class="tbtn" id="rcVer" aria-expanded="${RC.abierto}">${
-        t(RC.abierto ? 'rc.ocultar' : 'rc.ver')}</button>
+      <button class="tbtn" id="rcVer">${t('rc.ver')}</button>
       <button class="tbtn" id="rcReglas">${t('rc.irreglas')}</button>
     </div>
-    <div class="rcdet" id="rcDet">${RC.abierto ? rcDetalle(c, meses) : ''}</div>`;
-  document.getElementById('rcVer').onclick = () => { RC.abierto = !RC.abierto; kpRentPintar(); };
+    `;
+  document.getElementById('rcVer').onclick = rtIrACosto;
   document.getElementById('rcReglas').onclick = () => { ajSeccionActiva = 'reglas'; openAjustes(); };
 }
 
-/* De dónde sale el costo del servicio: cuenta → regla → porqué. La suma de
-   las cuentas en costo tiene que dar el costo publicado; si no, se dice. */
-function rcDetalle(c, meses){
-  if (!meses.length) return `<p class="note">${t('rc.det.sinmeses')}</p>`;
-  const det = rcCostos().detalle || {};
-  const grupo = c === KPIS.clave_grupo;
-  const empresas = grupo ? Object.keys(det) : [c];
-  const filas = [];
-  for (const e of empresas){
-    const d = det[e];
-    if (!d) continue;
-    d.cuentas.forEach((cta, i) => {
-      let m = 0;
-      for (const per of meses) m += ((d.montos[per] || [])[i] || 0);
-      if (Math.abs(m) >= 0.5) filas.push(Object.assign({e, m}, cta));
+/* --------------------------------------------------------------------------
+   CÁLCULO DE RENTABILIDAD — de los ingresos a la utilidad neta
+   --------------------------------------------------------------------------
+   Lo arma finanzas/calculo_rentabilidad.py: cada cuenta de resultados de cada
+   empresa con su renglón, su regla y su efecto en la utilidad de cada mes, y
+   la eliminación intercompañía del Grupo por renglón. Aquí solo se suma.
+
+   Todo lleva el signo de su EFECTO EN LA UTILIDAD (lo que resta, entre
+   paréntesis), así que cada subtotal es la suma simple de los renglones que
+   nombra y cada nivel abierto suma exactamente su padre:
+     renglón → categoría → cuenta → regla.
+   Columnas: cada empresa, la eliminación intercompañía y el Grupo, cada una con
+   su % sobre sus propios ingresos. La base y el corte son los de la barra de
+   Dirección.
+
+   Los grupos se abren como en las tablas de HopDesk: ▶/▼ con cuántas filas
+   trae, fila de grupo con fondo y peso 600, miembros con sangría y un botón
+   para abrir o cerrar todo.
+
+   Al pie, la comprobación contra el Estado de Resultados publicado: ingresos,
+   costo del servicio, EBITDA y utilidad neta de cada columna, al peso. */
+const RT = {abiertos: new Set(), cache: null};
+const RT_TOLERANCIA = 0.5;      // al peso
+/* Renglones de nivel 1. `de`: qué cuentas lo forman (y con qué signo);
+   `suma`: de qué renglones sale un subtotal. */
+const RT_RENGLONES = [
+  {id: 'ingresos',           k: 'rt.r.ing',    de: c => c.r === 'ingresos'},
+  {id: 'costo_servicio',     k: 'rt.r.cs',     de: c => c.r === 'costo_servicio', conf: true},
+  {id: 'utilidad_bruta',     k: 'rt.r.ub',     suma: ['ingresos', 'costo_servicio']},
+  {id: 'gasto_operacion',    k: 'rt.r.go',     de: c => c.r === 'gasto_operacion', conf: true},
+  {id: 'mas_dya_costo',      k: 'rt.r.masdya', de: c => c.r === 'costo_servicio' && c.d, signo: -1},
+  {id: 'ebitda',             k: 'rt.r.ebitda', suma: ['utilidad_bruta', 'gasto_operacion', 'mas_dya_costo']},
+  {id: 'no_recurrentes',     k: 'rt.r.nr',     de: c => c.cat === 'no_recurrente' && c.r !== 'financiero',
+   memo: true, conf: true},
+  {id: 'dya_total',          k: 'rt.r.dya',    de: c => !!c.d, conf: true},
+  {id: 'utilidad_operacion', k: 'rt.r.uo',     suma: ['ebitda', 'dya_total']},
+  {id: 'financiero',         k: 'rt.r.fin',    de: c => c.r === 'financiero', conf: true},
+  {id: 'impuestos',          k: 'rt.r.imp',    de: c => c.r === 'impuestos', conf: true},
+  {id: 'utilidad_neta',      k: 'rt.r.un',     suma: ['utilidad_operacion', 'financiero', 'impuestos']},
+];
+/* Lo que la eliminación intercompañía toca, y la clave con que viaja. */
+const RT_ELIM = ['ingresos', 'costo_servicio', 'gasto_operacion'];
+
+function rtCalculo(){ return rcCostos().calculo || null; }
+
+/* Las columnas: empresas, la eliminación y el Grupo. */
+function rtColumnas(){
+  const calc = rtCalculo() || {};
+  const emp = (KPIS.empresas || []).filter(e => calc[e]);
+  return emp.map(e => ({id: e, tipo: 'emp', titulo: e}))
+    .concat([{id: '__ic', tipo: 'ic', titulo: t('rt.col.ic')},
+             {id: KPIS.clave_grupo, tipo: 'grupo', titulo: t('rt.col.grupo')}]);
+}
+
+/* Lo de cada cuenta de cada empresa, sumado en los meses de la ventana. Se
+   guarda: abrir y cerrar renglones no vuelve a recorrer los meses. */
+function rtSumas(meses){
+  const clave = meses.join(',');
+  if (RT.cache && RT.cache.clave === clave) return RT.cache.sumas;
+  const calc = rtCalculo() || {};
+  const sumas = {};
+  for (const e of Object.keys(calc)){
+    const s = new Float64Array(calc[e].cuentas.length);
+    for (const m of meses)
+      for (const [i, v] of (calc[e].montos[m] || [])) s[i] += v;
+    sumas[e] = s;
+  }
+  const elim = {};
+  for (const r of RT_ELIM) elim[r] = 0;
+  for (const m of meses){
+    const x = (rcCostos().eliminacion || {})[m] || {};
+    for (const r of RT_ELIM) elim[r] += x[r] || 0;
+  }
+  RT.cache = {clave, sumas, elim};
+  return sumas;
+}
+
+function rtNodo(id, etiqueta, nivel){
+  return {id, etiqueta, nivel, vals: {}, ic: 0, alta: 0, tot: 0, hijos: new Map(),
+          conf: null, expl: ''};
+}
+function rtSumar(n, e, v, conf){
+  n.vals[e] = (n.vals[e] || 0) + v;
+  n.tot += Math.abs(v);
+  if (conf === 'confirmada' || conf === 'alta') n.alta += Math.abs(v);
+}
+function rtSub(sub){
+  if (sub === 'operativa') return t('rc.det.operativa');
+  if (sub === 'administrativa') return t('rt.sub.administrativa');
+  return '';
+}
+
+/* El árbol de un renglón de datos: categoría → cuenta → regla. */
+function rtArbol(def, cols, meses){
+  const calc = rtCalculo() || {};
+  const sumas = rtSumas(meses);
+  const raiz = rtNodo(def.id, t(def.k), 0);
+  const signo = def.signo || 1;
+  for (const col of cols){
+    if (col.tipo !== 'emp') continue;
+    const e = col.id, cuentas = calc[e].cuentas, s = sumas[e];
+    cuentas.forEach((c, i) => {
+      if (!def.de(c) || Math.abs(s[i]) < 0.005) return;
+      const v = s[i] * signo;
+      const sub = c.cat === 'dya' ? rtSub(c.sub) : '';
+      const kc = c.cat + (sub ? ':' + c.sub : '');
+      let cat = raiz.hijos.get(kc);
+      if (!cat){
+        cat = rtNodo(`${def.id}/${kc}`, rcCat(c.cat) + (sub ? ' · ' + sub : ''), 1);
+        raiz.hijos.set(kc, cat);
+      }
+      const ka = `${c.c}|${c.n}`;
+      let cta = cat.hijos.get(ka);
+      if (!cta){
+        cta = rtNodo(`${cat.id}/${ka}`, `${c.c} · ${c.n}` + (c.ic ? ` · ${t('rc.det.ic')}` : ''), 2);
+        cat.hijos.set(ka, cta);
+      }
+      const kr = `${c.regla}|${c.origen}|${c.conf}`;
+      let reg = cta.hijos.get(kr);
+      if (!reg){
+        reg = rtNodo(`${cta.id}/${kr}`, c.regla
+          ? `${c.regla} · ${c.origen === 'cliente' ? t('rt.origen.cliente') : t('rt.origen.fabrica')}`
+          : t('rt.sinregla'), 3);
+        reg.conf = c.conf;
+        reg.expl = (c.porque || '') + (c.ruta ? ` · ${t('rt.ruta', {r: c.ruta})}` : '');
+        cta.hijos.set(kr, reg);
+      }
+      for (const n of [raiz, cat, cta, reg]) rtSumar(n, e, v, c.conf);
     });
   }
-  filas.sort((a, b) => b.m - a.m);
-  const enCosto = filas.filter(f => f.cat !== 'sin_clasificar');
-  let total = enCosto.reduce((a, f) => a + f.m, 0);
-  let elim = 0;
-  if (grupo){
-    elim = rcSuma(c, meses, 'costo_ic_directo') || 0;
-    total -= elim;
+  // La eliminación intercompañía es su propia categoría, sin cuentas debajo:
+  // no es un asiento de ninguna empresa, es lo que se quita al consolidar.
+  const el = RT_ELIM.includes(def.id) ? RT.cache.elim[def.id] : 0;
+  if (Math.abs(el) >= 0.005){
+    const n = rtNodo(`${def.id}/__ic`, t('rt.elim'), 1);
+    n.ic = el;
+    raiz.hijos.set('__ic', n);
+    raiz.ic += el;
   }
-  const publicado = rcSuma(c, meses, 'costo_servicio');
-  const cuadra = publicado !== null && Math.abs(publicado - total) < 1;
-  const th = `<tr>${grupo ? `<th>${t('rc.det.empresa')}</th>` : ''}
-    <th>${t('rc.det.cuenta')}</th><th>${t('rc.det.nombre')}</th><th class="num">${t('rc.det.monto')}</th>
-    <th>${t('rc.det.cat')}</th><th>${t('rc.det.conf')}</th><th>${t('rc.det.regla')}</th>
-    <th>${t('rc.det.porque')}</th></tr>`;
-  const tr = f => `<tr class="${f.cat === 'sin_clasificar' ? 'sin' : ''}">
-    ${grupo ? `<td>${ajEsc(f.e)}</td>` : ''}<td>${ajEsc(f.c)}</td><td>${ajEsc(f.n)}</td>
-    <td class="num">${fzMoneda(f.m)}</td>
-    <td>${ajEsc(rcCat(f.cat))}${f.sub === 'operativa' ? ' · ' + ajEsc(t('rc.det.operativa')) : ''}${
-      f.ic ? ' · ' + ajEsc(t('rc.det.ic')) : ''}</td>
-    <td>${ajEsc(rcConf(f.conf))}</td><td>${ajEsc(f.regla || '—')}</td><td>${ajEsc(f.porque)}</td></tr>`;
-  const cols = grupo ? 8 : 7;
-  const pie = `
-    ${grupo ? `<tr><td colspan="${cols - 5}">${t('rc.det.elim')}</td><td class="num">${fzMoneda(-elim)}</td><td colspan="4"></td></tr>` : ''}
-    <tr><td colspan="${cols - 5}">${t('rc.det.total')}</td><td class="num">${fzMoneda(total)}</td>
-      <td colspan="4">${cuadra ? t('rc.det.cuadra') : t('rc.det.nocuadra', {p: fzMoneda(publicado)})}</td></tr>`;
-  return `<table class="ajtabla"><thead>${th}</thead><tbody>${filas.map(tr).join('')}</tbody>
-    <tfoot>${pie}</tfoot></table>`;
+  return raiz;
+}
+
+/* Valor de un nodo en una columna. El Grupo = empresas + eliminación. */
+function rtValor(n, col, cols){
+  if (col.tipo === 'emp') return n.vals[col.id] || 0;
+  if (col.tipo === 'ic') return n.ic || 0;
+  let s = n.ic || 0;
+  for (const c of cols) if (c.tipo === 'emp') s += n.vals[c.id] || 0;
+  return s;
+}
+
+function rtConfCelda(n, conConf){
+  if (!conConf) return '<td></td>';
+  if (n.conf) return `<td><span class="rt-conf" data-e="${
+    n.conf === 'confirmada' || n.conf === 'alta' ? 'Verde' : n.conf === 'media' ? 'Amarillo' : 'Rojo'
+  }">${ajEsc(rcConf(n.conf))}</span></td>`;
+  if (!n.tot) return '<td></td>';
+  const p = n.alta / n.tot;
+  return `<td><span class="rt-conf" data-e="${rcEstadoConfianza(p)}">${(p * 100).toFixed(0)} %</span></td>`;
+}
+
+function rtPintar(){
+  const cont = document.getElementById('kpCalc');
+  if (!cont) return;
+  const calc = rtCalculo();
+  if (!calc || !Object.keys(calc).length){
+    cont.innerHTML = `<p class="note" style="padding:16px">${t('rt.sindatos')}</p>`;
+    return;
+  }
+  const doce = KP.base === 'ttm';
+  const ref = KPIS.series && KPIS.series[KPIS.clave_grupo] ? KPIS.clave_grupo : (KPIS.empresas || [])[0];
+  const meses = rcMeses(ref, KP.periodo, doce);
+  const etqBase = doce ? t('kp.b.ttm') : t('kp.b.mes');
+  const barra = `<div class="rtbarra">
+      <button class="tbtn" id="rtTodos" type="button" aria-pressed="false"></button>
+      <span>${ajEsc(t('rt.base', {b: etqBase, p: KP.periodo || '—'}))}</span></div>`;
+  if (!meses.length){
+    cont.innerHTML = barra + `<p class="note" style="padding:0 18px 16px">${t('rc.det.sinmeses')}</p>`;
+    rtBotonTodos([]);
+    return;
+  }
+  const cols = rtColumnas();
+  // Los renglones de datos, como árboles; los subtotales, de sumarlos.
+  const arboles = {}, tot = {};
+  for (const def of RT_RENGLONES){
+    if (def.de){
+      arboles[def.id] = rtArbol(def, cols, meses);
+      tot[def.id] = cols.map(c => rtValor(arboles[def.id], c, cols));
+    } else {
+      tot[def.id] = cols.map((_, j) => def.suma.reduce((a, k) => a + tot[k][j], 0));
+    }
+  }
+  const ingresos = tot.ingresos;
+  // Meses que todavía no cierran, por columna.
+  const incompletos = {};
+  for (const c of cols){
+    if (c.tipo === 'ic') continue;
+    const l = meses.filter(m => (kpFila(c.id, m) || {}).mes_incompleto);
+    if (l.length) incompletos[c.id] = l;
+  }
+  const head = `<tr><th>${t('rt.col.concepto')}</th>${cols.map(c => {
+      const sel = c.id === KP.empresa ? ' sel' : '';
+      const ast = incompletos[c.id] ? '*' : '';
+      const cl = c.tipo === 'emp' ? '' : ' ' + c.tipo;
+      const v = `<th class="num${cl}${sel}">${ajEsc(c.titulo)}${ast}</th>`;
+      return c.tipo === 'ic' ? v
+        : v + `<th class="pct${sel}"><span class="rt-sr">${ajEsc(c.titulo)} </span>%</th>`;
+    }).join('')}<th>${t('rt.col.conf')}</th></tr>`;
+
+  const celdas = vals => cols.map((c, j) => {
+    const cl = c.tipo === 'emp' ? '' : ' ' + c.tipo;
+    // Lo que queda de sumar centavos no es un peso: sin esto la columna de
+    // la eliminación enseñaba "(0)" en la utilidad.
+    const x = Math.abs(vals[j]) < RT_TOLERANCIA ? 0 : vals[j];
+    const v = `<td class="num${cl}">${fzMoneda(x)}</td>`;
+    if (c.tipo === 'ic') return v;
+    const base = ingresos[j];
+    return v + `<td class="num pct">${base > 0 ? (x / base * 100).toFixed(1) + '%' : '—'}</td>`;
+  }).join('');
+
+  const filas = [];
+  const fila = (n, clase, conConf) => {
+    const hijos = [...n.hijos.values()]
+      .filter(h => cols.some(c => Math.abs(rtValor(h, c, cols)) >= 0.5));
+    const abierto = RT.abiertos.has(n.id);
+    const sangria = 8 + n.nivel * 18;
+    const boton = hijos.length
+      ? `<button class="rt-abrir" type="button" data-id="${ajEsc(n.id)}" aria-expanded="${abierto}"
+           title="${ajEsc(t('rt.abrir'))}">${abierto ? '▼' : '▶︎'}</button><span class="rt-n" aria-hidden="true">${hijos.length}</span>`
+      : '<span class="rt-hoja"></span>';
+    const prefijo = n.nivel ? `<span class="rt-sr">${'› '.repeat(n.nivel)}</span>` : '';
+    const expl = n.expl ? `<span class="rt-expl">${ajEsc(n.expl)}</span>` : '';
+    const cls = [clase, hijos.length ? 'rt-grupo' : '', n.nivel ? 'rt-miembro' : ''].filter(Boolean).join(' ');
+    filas.push(`<tr class="${cls}"><td style="padding-left:${sangria}px">${boton}${prefijo}${
+      ajEsc(n.etiqueta)}${expl}</td>${celdas(cols.map(c => rtValor(n, c, cols)))}${rtConfCelda(n, conConf)}</tr>`);
+    if (abierto) hijos.sort((a, b) => Math.abs(rtValor(b, cols[cols.length - 1], cols))
+                                  - Math.abs(rtValor(a, cols[cols.length - 1], cols)))
+      .forEach(h => fila(h, clase, conConf));
+  };
+  for (const def of RT_RENGLONES){
+    if (def.de) fila(arboles[def.id], def.memo ? 'rt-memo' : '', !!def.conf);
+    else filas.push(`<tr class="rt-sub"><td style="padding-left:8px"><span class="rt-hoja"></span>${
+      ajEsc(t(def.k))}</td>${celdas(tot[def.id])}<td></td></tr>`);
+  }
+
+  // La comprobación contra lo publicado, columna por columna.
+  const difs = [];
+  cols.forEach((c, j) => {
+    if (c.tipo === 'ic') return;
+    const pub = campo => rcSuma(c.id, meses, campo);
+    const pares = [['rt.r.ing', tot.ingresos[j], pub('ingresos')],
+                   ['rt.r.cs', tot.costo_servicio[j], pub('costo_servicio') === null ? null : -pub('costo_servicio')],
+                   ['rt.r.ebitda', tot.ebitda[j], pub('ebitda')],
+                   ['rt.r.un', tot.utilidad_neta[j], pub('utilidad_neta')]];
+    for (const [k, a, b] of pares){
+      if (b === null) difs.push(t('rt.nocomp', {e: c.titulo, r: t(k)}));
+      else if (Math.abs(a - b) >= RT_TOLERANCIA)
+        difs.push(`${c.titulo} · ${t(k)}: ${fzMoneda(a - b)}`);
+    }
+  });
+  const ncol = 1 + cols.reduce((a, c) => a + (c.tipo === 'ic' ? 1 : 2), 0) + 1;
+  const pie = difs.length
+    ? `<tr class="rt-pie mal"><td colspan="${ncol}"><span class="rt-pie-t">${
+        ajEsc(t('rt.nocuadra', {d: difs.join('; ')}))}</span></td></tr>`
+    : `<tr class="rt-pie"><td colspan="${ncol}"><span class="rt-pie-t">✓ ${ajEsc(t('rt.cuadra'))}</span></td></tr>`;
+
+  const notas = [`<p class="note">${ajEsc(t('rt.signo'))}</p>`];
+  const lista = [...new Set(Object.values(incompletos).flat())].sort();
+  if (lista.length) notas.push(`<p class="note">* ${ajEsc(t('rt.incompleto', {m: lista.join(', ')}))}</p>`);
+
+  cont.innerHTML = barra + `<div class="rtwrap"><table class="rttab"><thead>${head}</thead>
+      <tbody>${filas.join('')}${pie}</tbody></table></div>
+    <div class="rtnotas">${notas.join('')}</div>`;
+  cont.querySelectorAll('.rt-abrir').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.id;
+      if (RT.abiertos.has(id)) RT.abiertos.delete(id); else RT.abiertos.add(id);
+      rtPintar();
+    };
+  });
+  rtBotonTodos(Object.values(arboles));
+}
+
+/* Abrir o cerrar todo (▶▶ / ▼▼), como hdt-grupos-todos: si queda algo
+   cerrado, abre todo; si ya está todo abierto, cierra todo. */
+function rtBotonTodos(arboles){
+  const b = document.getElementById('rtTodos');
+  if (!b) return;
+  const ids = [];
+  const juntar = n => { if (n.hijos.size){ ids.push(n.id); n.hijos.forEach(juntar); } };
+  arboles.forEach(juntar);
+  const todos = ids.length > 0 && ids.every(id => RT.abiertos.has(id));
+  b.textContent = (todos ? '▼▼ ' : '▶︎▶︎ ') + t(todos ? 'rt.cerrartodo' : 'rt.abrirtodo');
+  b.setAttribute('aria-pressed', String(todos));
+  b.disabled = !ids.length;
+  b.onclick = () => {
+    if (todos) RT.abiertos.clear(); else ids.forEach(id => RT.abiertos.add(id));
+    rtPintar();
+  };
+}
+
+/* «Ver de dónde sale» lleva aquí, con el costo del servicio abierto. */
+function rtIrACosto(){
+  RT.abiertos.add('costo_servicio');
+  rtPintar();
+  const card = document.getElementById('kpCalcCard');
+  if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 /* --- Ajustes: las reglas del detective ------------------------------------
@@ -7029,6 +7378,7 @@ function kpConstruir(){
   kpSemPintar();
   kpGrafica();
   kpRentPintar();
+  rtPintar();
   kpComparativo();
 }
 

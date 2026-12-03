@@ -61,6 +61,7 @@ import mapeo_kpis as mk                 # noqa: E402
 import razones_financieras as rz        # noqa: E402
 import analisis_vertical_horizontal as av  # noqa: E402
 import entradas_manuales as em          # noqa: E402
+import calculo_rentabilidad as cr       # noqa: E402
 
 # Clave con la que viaja el grupo consolidado. Se distingue de unas iniciales de
 # empresa por los guiones bajos: ninguna empresa real puede llamarse así, porque
@@ -765,9 +766,11 @@ def main():
     }
     convenciones_pub = dict(pol.convenciones)
     salida['convenciones'] = convenciones_pub
-    # EL "DE DÓNDE SALE" DEL COSTO POR FUNCIÓN: por empresa, las cuentas que
-    # forman el costo del servicio (y las sin clasificar) con su regla, su
-    # confianza y su porqué, y el monto de cada mes. Más las reglas con que se
+    # EL CÁLCULO COMPLETO DE LA RENTABILIDAD (finanzas/calculo_rentabilidad):
+    # por empresa, TODAS las cuentas de resultados con su renglón, su regla, su
+    # confianza y su porqué, y su efecto en la utilidad de cada mes; y la
+    # eliminación intercompañía del Grupo por renglón. Es lo que la tabla
+    # «Cálculo de rentabilidad» abre nivel por nivel. Más las reglas con que se
     # calculó y su versión, para que el tablero distinga lo publicado de lo que
     # alguien acaba de editar en la configuración.
     salida['costos'] = {
@@ -778,14 +781,19 @@ def main():
         'categorias': list(dc.CATEGORIAS[:-1]),
         'confianzas': list(dc.CONFIANZAS),
         'limitaciones': list(dc.LIMITACIONES),
-        'detalle': {},
+        'calculo': {},
+        'eliminacion': {},
     }
     for ini in empresas:
         cuentas_e, saldos_e = mk.cargar_empresa(ini)
         clasif_e = dc.clasificar_catalogo_resultados(cuentas_e, ini, reglas_costos,
                                                      cliente.normas)
-        salida['costos']['detalle'][ini] = dc.detalle_costo_servicio(
-            cuentas_e, saldos_e, clasif_e, anio_min)
+        salida['costos']['calculo'][ini] = cr.calculo_empresa(
+            cuentas_e, saldos_e, clasif_e, anio_min, cliente.normas)
+    for f in crudas.get(CLAVE_GRUPO, []):
+        if f.get('origen_costo') == 'detective' and not f.get('es_apertura'):
+            salida['costos']['eliminacion'][f['periodo']] = {
+                k: _r(v) for k, v in cr.eliminacion_grupo(f).items()}
     interco = fin.get('interco') or {}
     for clave, filas in crudas.items():
         # El consolidado NO lleva ajuste de intercompañía: sus ingresos y gastos
@@ -802,6 +810,23 @@ def main():
         # Las mismas cifras por trimestre, semestre, año… (ver series_periodicas).
         salida['periodicas'][clave] = series_periodicas(filas, supuestos, ic, conv,
                                                         ent_serie, clave)
+
+    # La tabla «Cálculo de rentabilidad» tiene que decir lo mismo que el resto
+    # del tablero, renglón por renglón. Si no, se dice aquí y arriba en la
+    # pantalla; la tabla lo marca además en su pie.
+    descuadres = cr.verificar_contra_series(
+        salida['costos']['calculo'], salida['costos']['eliminacion'],
+        salida['series'], CLAVE_GRUPO)
+    if descuadres:
+        print(f'  AVISO: el cálculo de rentabilidad no cuadra en {len(descuadres)} caso(s):')
+        for d in descuadres[:10]:
+            print(f'    {d}')
+        salida['avisos'].append(
+            f'La tabla «Cálculo de rentabilidad» no cuadra con las cifras publicadas '
+            f'en {len(descuadres)} caso(s). Su pie dice en qué columna.')
+    else:
+        print('  cálculo de rentabilidad: cuadra con lo publicado en todas las '
+              'empresas, el Grupo y todos los meses')
 
     # --- Avisos que el tablero muestra arriba, no escondidos en un log -------
     faltan = [k for k in ('rf', 'beta', 'erp', 'kd') if k not in supuestos]

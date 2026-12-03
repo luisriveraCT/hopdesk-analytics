@@ -1028,52 +1028,6 @@ def costo_por_funcion(saldos: List[Dict], cuentas: Dict[str, Dict], anio: int,
     return {k: round(v, 2) for k, v in out.items()}
 
 
-def detalle_costo_servicio(cuentas: Dict[str, Dict], saldos: List[Dict],
-                           clasif: Dict[str, Dict], desde_anio: int = None) -> Dict:
-    """Lo que el tablero necesita para contestar "¿de dónde sale este costo?".
-
-    Solo las cuentas que forman el costo del servicio (costo directo y D&A
-    operativa) y las que quedaron sin clasificar, con el mismo filtro que
-    `costo_por_funcion` —así la suma de este detalle es exactamente el costo
-    del servicio publicado—. Forma compacta:
-        {'cuentas': [{c, n, cat, sub, conf, regla, ic, porque}],
-         'montos':  {periodo: [monto por cuenta, en el orden de 'cuentas']}}
-    Montos en positivo = costo.
-    """
-    elegidas = []
-    for codigo, c in sorted(clasif.items()):
-        cta = cuentas.get(codigo) or {}
-        if cta.get('clase') not in ('COSTO', 'GASTO'):
-            continue
-        if cta['clase'] == 'GASTO' and es_impuesto_a_la_utilidad(codigo, cuentas):
-            continue
-        en_costo = (c['categoria'] == 'costo_directo'
-                    or (c['categoria'] == 'dya' and c['subcategoria'] == 'operativa'))
-        if en_costo or c['categoria'] == 'sin_clasificar':
-            elegidas.append(codigo)
-    idx = {k: i for i, k in enumerate(elegidas)}
-    montos = defaultdict(lambda: [0.0] * len(elegidas))
-    for s in saldos:
-        if s.get('es_apertura') or s['codigo'] not in idx:
-            continue
-        if desde_anio and s['anio'] < desde_anio:
-            continue
-        montos[f'{s["anio"]:04d}-{s["mes"]:02d}'][idx[s['codigo']]] += s['debe'] - s['haber']
-    usadas = [i for i in range(len(elegidas))
-              if any(abs(v[i]) >= 0.005 for v in montos.values())]
-    return {
-        'cuentas': [{'c': elegidas[i], 'n': cuentas[elegidas[i]].get('nombre', ''),
-                     'cat': clasif[elegidas[i]]['categoria'],
-                     'sub': clasif[elegidas[i]]['subcategoria'],
-                     'conf': clasif[elegidas[i]]['confianza'],
-                     'regla': clasif[elegidas[i]]['regla'],
-                     'ic': clasif[elegidas[i]]['es_intercompania'],
-                     'porque': clasif[elegidas[i]]['evidencia'].split(' [')[0]}
-                    for i in usadas],
-        'montos': {p: [round(v[i], 2) for i in usadas] for p, v in sorted(montos.items())},
-    }
-
-
 def verificar_utilidad(filas: List[Dict], utilidad_er: Dict[str, float],
                        tolerancia: float = 0.01) -> List[str]:
     """Compara Σ filas contra la utilidad neta del Estado de Resultados por

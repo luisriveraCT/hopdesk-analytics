@@ -63,7 +63,8 @@ Cómo se escriben las piezas (entre comillas invertidas):
 | Nombres de los indicadores en dos idiomas | Cada indicador trae su nombre en inglés y todas las pantallas lo toman de un solo lugar | `kpNombreInd()` |
 | Huecos honestos | Lo que no se puede calcular con honestidad no se muestra, y dice por qué | `kpAvisosDe()` `finanzas/razones_financieras.py` |
 | Rentabilidad por función | Margen bruto por función y antes de D&A, semáforo de confianza del costo, costo registrado contra inferido, partidas no recurrentes e intercompañía del Grupo por causa | `kpRentPintar()` `#kpRent` `t:rc.t` `finanzas/detective_costos.py` |
-| De dónde sale el costo | Cada cifra del costo del servicio hasta su cuenta, la regla que la clasificó y el porqué; cuadra con el costo publicado | `rcDetalle()` `t:rc.ver` |
+| Cálculo de rentabilidad | De los ingresos a la utilidad neta por empresa, eliminación intercompañía y Grupo, con % sobre ingresos y confianza; cada renglón se abre en categoría → cuenta → regla (con su porqué y su lugar en el catálogo), abrir/cerrar todo, y al pie la comprobación contra el Estado de Resultados al peso | `rtPintar()` `rtArbol()` `#kpCalc` `t:rt.t` `finanzas/calculo_rentabilidad.py` |
+| De dónde sale el costo | «Ver de dónde sale» lleva al Cálculo de rentabilidad con el costo del servicio abierto hasta cuenta y regla | `rtIrACosto()` `t:rc.ver` |
 | Reglas de costo editables | Revisar y corregir las reglas del detective (incluida una corrección por cuenta), con bitácora; se aplican en la siguiente actualización de datos | `ajRenderReglas()` `ajMontarReglas()` `rcGuardar()` `finanzas/configuracion/configurar.py` |
 
 ## Análisis de indicadores (Avanzado)
