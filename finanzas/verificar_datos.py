@@ -50,6 +50,12 @@ import normas_contables as nc
 # ---------------------------------------------------------------------------
 _pasadas, _fallos = 0, []
 _seccion_actual = ''
+# Las fallas que son EXCEPCIONES CONOCIDAS (ver excepciones_datos): no cuentan
+# como falla, pero se listan aparte y van a la lista para Contabilidad.
+_conocidas = []
+# Lo que va a la lista para Contabilidad: conocidas y nuevas, con su detalle.
+_para_contabilidad = []
+REGISTRO = None
 
 
 def seccion(nombre):
@@ -65,6 +71,30 @@ def check(nombre, condicion, detalle=''):
     else:
         _fallos.append(f'[{_seccion_actual}] {nombre}' + (f' — {detalle}' if detalle else ''))
         print(f'  FALLA  {nombre}   {detalle}')
+
+
+def conocida(nombre, detalle=''):
+    _conocidas.append(f'[{_seccion_actual}] {nombre}' + (f' — {detalle}' if detalle else ''))
+    print(f'  CONOCIDA  {nombre}   {detalle}')
+
+
+def _registro():
+    """El registro de excepciones del cliente. Si no se puede leer, se
+    trabaja sin él —todo lo que falle cuenta como falla— y se DICE."""
+    global REGISTRO
+    if REGISTRO is None:
+        import excepciones_datos as xd
+        try:
+            import repositorio as repo
+            alm = repo.almacen_por_defecto()
+            REGISTRO = xd.Registro(xd.cargar(alm, repo.cliente_actual(alm)))
+        except xd.ErrorExcepcion:
+            raise
+        except Exception as e:                                  # noqa: BLE001
+            print(f'  aviso: no se pudo leer el registro de excepciones '
+                  f'({type(e).__name__}); toda falla cuenta como falla.')
+            REGISTRO = xd.Registro([])
+    return REGISTRO
 
 
 def casi(a, b, tol=0.51):
@@ -389,8 +419,26 @@ def pruebas_sobre_kpis():
             # anticipado, o cualquier cosa menos lo que es.
             for k in ('dso', 'dio', 'dpo'):
                 if r.get(k) is not None:
-                    check(f'{eti}: {k} no es negativo', r[k] >= 0,
-                          f'{k}={r[k]}')
+                    exc = (_registro().dias_negativos(empresa, p, k)
+                           if r[k] < 0 else None)
+                    if exc:
+                        conocida(f'{eti}: {k} es negativo',
+                                 f"{k}={r[k]} (al dar de alta: "
+                                 f"{(exc.get('observado') or {}).get('valor')}) · "
+                                 f"{exc['motivo']} · desde {exc['alta']}")
+                        _para_contabilidad.append({
+                            'estado': 'conocida', 'comprobacion': 'dias_no_negativos',
+                            'entidad': empresa, 'referencia': f'{p} {k}',
+                            'detalle': f'{k}={r[k]}', 'motivo': exc['motivo'],
+                            'alta': exc['alta']})
+                    else:
+                        check(f'{eti}: {k} no es negativo', r[k] >= 0,
+                              f'{k}={r[k]}')
+                        if r[k] < 0:
+                            _para_contabilidad.append({
+                                'estado': 'NUEVA', 'comprobacion': 'dias_no_negativos',
+                                'entidad': empresa, 'referencia': f'{p} {k}',
+                                'detalle': f'{k}={r[k]}', 'motivo': '', 'alta': ''})
                     check(f'{eti}: {k} es un plazo plausible', r[k] < 3650,
                           f'{k}={r[k]} son más de diez años')
 
@@ -541,9 +589,18 @@ def pruebas_sobre_kpis():
                   fc['ingresos'] <= suma + 1)
         # Y el consolidado no puede declararse "sin ventas a terceros": por
         # construcción, lo único que le queda son ventas a terceros.
+        #
+        # Lo que sí puede pasar es un mes SIN CERRAR: sin sus gastos registrados,
+        # la base de días de pago (costos y gastos en efectivo) sale en cero o
+        # negativa y se suprime como 'sin_compras_a_terceros'. Eso no es
+        # intercompañía y ya lo avisa la marca de mes incompleto; se acepta
+        # SOLO en un mes marcado así. En un mes cerrado sigue siendo falla.
         for p, fc in cons.items():
+            motivo = fc.get('sin_base_dias')
             check(f'consolidado {p}: no se suprime por intercompañía',
-                  fc.get('sin_base_dias') is None)
+                  motivo is None
+                  or (motivo == 'sin_compras_a_terceros' and fc.get('mes_incompleto')),
+                  f'motivo={motivo}, mes_incompleto={fc.get("mes_incompleto")}')
 
 
 # ===========================================================================
@@ -575,9 +632,33 @@ def pruebas_sobre_facturas():
             malos = [d for d in ext
                      if abs(d['total'] - d['total_moneda'] * d['tipo_cambio'])
                      > max(1.0, abs(d['total']) * 0.001)]
+            # Cada factura que no cumple se busca en el registro: igual que
+            # cuando se dio de alta → conocida; con otros números → cambió y
+            # vuelve a ser falla; sin registro → falla nueva.
+            nuevos, cambiados = [], []
+            for d in malos:
+                estado, exc = _registro().tipo_de_cambio(ini, tipo, d)
+                fila = {'comprobacion': 'tipo_de_cambio', 'entidad': ini,
+                        'referencia': f"{tipo} folio {d['folio']} {d['fecha']}",
+                        'detalle': (f"local {d['total']:,.2f} · documento "
+                                    f"{d['total_moneda']:,.2f} {d.get('moneda', '')} · "
+                                    f"tasa {d['tipo_cambio']}"),
+                        'motivo': (exc or {}).get('motivo', ''),
+                        'alta': (exc or {}).get('alta', '')}
+                if estado == 'conocida':
+                    conocida(f"{ini} {tipo} folio {d['folio']} {d['fecha']}: "
+                             f"local ≠ documento × tipo de cambio",
+                             f"{exc['motivo']} · desde {exc['alta']}")
+                    _para_contabilidad.append(dict(fila, estado='conocida'))
+                else:
+                    (cambiados if estado == 'cambio' else nuevos).append(d)
+                    _para_contabilidad.append(dict(
+                        fila, estado='CAMBIÓ' if estado == 'cambio' else 'NUEVA'))
             check(f'{ini} {tipo}: local = documento × tipo de cambio '
-                  f'({len(ext):,} en moneda extranjera)', not malos,
-                  ', '.join(f"folio {d['folio']} {d['fecha']}" for d in malos[:5]))
+                  f'({len(ext):,} en moneda extranjera)', not nuevos and not cambiados,
+                  ', '.join([f"folio {d['folio']} {d['fecha']}" for d in nuevos[:5]]
+                            + [f"folio {d['folio']} {d['fecha']} (excepción con "
+                               f"otros números: cambió)" for d in cambiados[:5]]))
             locales = [d for d in docs if (d.get('tipo_cambio') or 1) == 1
                        and not casi(d['total'], d['total_moneda'], 0.01)]
             check(f'{ini} {tipo}: en moneda local los dos importes coinciden',
@@ -605,6 +686,28 @@ if __name__ == '__main__':
     print('\n' + '=' * 72)
     for f in faltan:
         print(f' No se pudo comprobar, falta: {f}')
+    if _conocidas:
+        print(f' {len(_conocidas)} EXCEPCION(ES) CONOCIDA(S) — no cuentan como falla; '
+              f'siguen en la lista para Contabilidad:')
+        for c in _conocidas:
+            print(f'   · {c}')
+    sin_uso = REGISTRO.sin_usar() if REGISTRO else []
+    if sin_uso:
+        print(f' {len(sin_uso)} excepción(es) del registro YA NO FALLAN (¿se corrigieron?); '
+              f'quítalas del registro:')
+        for e in sin_uso:
+            print(f"   · {e['id']}")
+    if _para_contabilidad:
+        import csv
+        rep_dir = os.path.join(os.path.dirname(AQUI), 'reportes')
+        os.makedirs(rep_dir, exist_ok=True)
+        ruta_lista = os.path.join(rep_dir, 'datos_para_contabilidad.csv')
+        with open(ruta_lista, 'w', newline='', encoding='utf-8-sig') as fh:
+            w = csv.DictWriter(fh, fieldnames=['estado', 'comprobacion', 'entidad',
+                                               'referencia', 'detalle', 'motivo', 'alta'])
+            w.writeheader()
+            w.writerows(_para_contabilidad)
+        print(f' Lista para Contabilidad: {ruta_lista} ({len(_para_contabilidad)} renglones)')
     total = _pasadas + len(_fallos)
     if _fallos:
         print(f' {len(_fallos)} DE {total} COMPROBACIONES FALLARON')
