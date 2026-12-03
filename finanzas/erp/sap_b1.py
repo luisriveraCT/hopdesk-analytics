@@ -208,13 +208,56 @@ class SesionSAP:
                 pass
             self.conectado = False
 
+    # ────────────────────────────────────────────────────────────────────
+    # REINTENTO ANTE CORTES DE RED
+    # El servidor corta conexiones a media descarga ("RemoteDisconnected"), y
+    # cae en una empresa distinta cada vez. Sin reintento, un solo corte
+    # tumbaba el refresco completo. Se reintenta SOLO lo que es de red
+    # (conexión, lectura cortada, tiempo de espera): un HTTP de error es una
+    # respuesta del servidor —un -3000 es permiso— y reintentarlo esconde el
+    # problema. La excepción es 401 (sesión vencida): se vuelve a hacer login.
+    # Un GET con $skip es idempotente, así que repetir la página es seguro.
+    # ────────────────────────────────────────────────────────────────────
+    ESPERAS_REINTENTO = (2, 5, 10)      # segundos antes del 2.º, 3.º y 4.º intento
+
+    def _dormir(self, segundos):
+        time.sleep(segundos)
+
+    def _get(self, url: str, params=None, headers=None):
+        """GET con reintento ante errores de red y relogin ante 401. El último
+        fallo se propaga tal cual: un error final sigue siendo excepción."""
+        de_red = (requests.exceptions.ConnectionError, requests.exceptions.Timeout,
+                  requests.exceptions.ChunkedEncodingError)
+        intentos = len(self.ESPERAS_REINTENTO) + 1
+        for n in range(intentos):
+            ultimo = n == intentos - 1
+            try:
+                r = self.s.get(url, params=params, headers=headers, timeout=self.timeout)
+            except de_red as e:
+                if ultimo:
+                    raise
+                espera = self.ESPERAS_REINTENTO[n]
+                print(f'  [{self.iniciales}] corte de red ({type(e).__name__}); '
+                      f'reintento {n + 2}/{intentos} en {espera} s', flush=True)
+                self._dormir(espera)
+                continue
+            if r.status_code == 401 and not ultimo:
+                print(f'  [{self.iniciales}] sesión vencida (401); nuevo login y '
+                      f'reintento {n + 2}/{intentos}', flush=True)
+                self.conectado = False
+                try:
+                    self.login()
+                except de_red:
+                    self._dormir(self.ESPERAS_REINTENTO[n])
+                continue
+            return r
+
     def contar(self, endpoint: str, filtro: Optional[str] = None) -> Optional[int]:
         """Total autoritativo de filas vía /$count. Se usa para comprobar que
         la descarga trajo TODO — ver la advertencia en get_todo()."""
         try:
             params = {'$filter': filtro} if filtro else None
-            r = self.s.get(f'{self.config["url"]}/{endpoint}/$count',
-                           params=params, timeout=self.timeout)
+            r = self._get(f'{self.config["url"]}/{endpoint}/$count', params=params)
             if r.status_code != 200:
                 return None
             return int(re.sub(r'[^0-9]', '', r.text.split()[-1]))
@@ -258,7 +301,7 @@ class SesionSAP:
             params = dict(base)
             if skip:
                 params['$skip'] = skip
-            r = self.s.get(url, params=params, headers=headers, timeout=self.timeout)
+            r = self._get(url, params=params, headers=headers)
             if r.status_code != 200:
                 raise PermissionError(f'{endpoint}: HTTP {r.status_code} — {_mensaje_error(r)}')
             lote = r.json().get('value', [])
