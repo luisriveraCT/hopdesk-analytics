@@ -169,14 +169,6 @@ def cliente_actual(almacen: Almacen) -> Cliente:
 # ---------------------------------------------------------------------------
 # Lo que se publica para el tablero
 # ---------------------------------------------------------------------------
-def _nombre_norma(clave):
-    try:
-        import normas_contables as nc
-        return {'clave': clave, 'nombre': nc.obtener(clave)['nombre']}
-    except Exception:
-        return {'clave': clave, 'nombre': clave}
-
-
 def configuracion_publicable(cliente: Cliente) -> Dict:
     """La configuración SIN nada sensible, para que el tablero la muestre.
 
@@ -188,10 +180,11 @@ def configuracion_publicable(cliente: Cliente) -> Dict:
     return {
         'cliente': {'id': cliente.id, 'nombre': cliente.nombre},
         'retencion': {'anios': cliente.retencion.anios},
-        # El marco contable decide cosas visibles —qué entra al EBITDA, por
-        # ejemplo— así que quien lee el tablero tiene derecho a saber cuál se
-        # aplicó sin preguntar.
-        'normas': _nombre_norma(cliente.normas),
+        # El criterio contable del cliente (`cliente.normas`) NO se publica ni
+        # se muestra: la regla es no nombrar marcos, normas ni organismos en
+        # ninguna pantalla. El dato sigue siendo interno —decide qué cuenta
+        # como D&A— y los criterios que aplica se explican en palabras propias
+        # (finanzas/CRITERIOS_DETECTIVE.md).
         'empresas': [
             {'iniciales': e.iniciales, 'nombre': e.nombre, 'rfc': e.rfc,
              'activa': e.activa, 'conectada': bool(e.conexion_id),

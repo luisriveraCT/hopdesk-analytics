@@ -2131,7 +2131,7 @@ const I18N = {
     'aj.cfg.desc':'Qué empresas hay dadas de alta, contra qué ERP se conectan y cuánta historia se conserva.',
     'aj.cfg.vacio':'Todavía no hay configuración publicada. Se genera desde la herramienta de configuración local.',
     'aj.cfg.cliente':'Cliente','aj.cfg.retencion':'Historia que se conserva',
-    'aj.cfg.normas':'Marco contable',
+    
     'aj.cfg.ret.anios':'{n} años','aj.cfg.ret.todo':'Toda la historia disponible',
     'aj.cfg.erp':'Conexión al ERP','aj.cfg.conector':'Conector','aj.cfg.version':'Versión',
     'aj.cfg.servidor':'Servidor','aj.cfg.empresas':'Empresas',
@@ -2703,7 +2703,7 @@ const I18N = {
     'aj.cfg.desc':'Which companies are registered, which ERP they connect to, and how much history is kept.',
     'aj.cfg.vacio':'No configuration published yet. It is generated from the local configuration tool.',
     'aj.cfg.cliente':'Client','aj.cfg.retencion':'History kept',
-    'aj.cfg.normas':'Accounting framework',
+    
     'aj.cfg.ret.anios':'{n} years','aj.cfg.ret.todo':'All available history',
     'aj.cfg.erp':'ERP connection','aj.cfg.conector':'Connector','aj.cfg.version':'Version',
     'aj.cfg.servidor':'Server','aj.cfg.empresas':'Companies',
@@ -5217,8 +5217,8 @@ const GLOSARIO = [
   {cat:'estados', es:{t:'Cierre y reapertura anual', d:'Asiento con el que el ERP deja en cero TODAS las cuentas a fin de año, incluidas las de balance, y las reabre en enero. La extracción excluye ese asiento y el de reapertura —son un par que se anula— para que la serie sea continua. Sin eso, el balance al 31 de diciembre leído del libro sale en cero.'},
     en:{t:'Year-end close and reopen', d:'The entry with which the ERP zeroes out ALL accounts at year end, balance-sheet accounts included, and reopens them in January. The extraction excludes that entry and its reopening counterpart — they cancel out — so the series stays continuous. Without that, the December 31 balance sheet read from the ledger comes out as zero.'}},
 
-  {cat:'razones', es:{t:'EBITDA', d:'Utilidad de operación más depreciación y amortización. Aproxima la generación de efectivo de la operación, antes de decisiones de financiamiento e impuestos. Bajo IFRS/NIF la "A" es amortización de intangibles y de activos por derecho de uso — NO el consumo de un pago anticipado como una prima de seguro, que es gasto corriente.'},
-    en:{t:'EBITDA', d:'Operating income plus depreciation and amortization. It approximates cash generation from operations, before financing and tax decisions. Under IFRS/NIF the "A" is amortization of intangibles and right-of-use assets — NOT the consumption of a prepayment such as an insurance premium, which is a current expense.'}},
+  {cat:'razones', es:{t:'EBITDA', d:'Utilidad de operación más depreciación y amortización. Aproxima la generación de efectivo de la operación, antes de decisiones de financiamiento e impuestos. La "A" es amortización de intangibles y de activos por derecho de uso — NO el consumo de un pago anticipado como una prima de seguro, que es gasto corriente.'},
+    en:{t:'EBITDA', d:'Operating income plus depreciation and amortization. It approximates cash generation from operations, before financing and tax decisions. The "A" is amortization of intangibles and right-of-use assets — NOT the consumption of a prepayment such as an insurance premium, which is a current expense.'}},
   {cat:'razones', es:{t:'Últimos 12 meses (TTM)', d:'Acumulado de los doce meses que terminan en el corte elegido. Es la base por defecto porque cierra un ciclo estacional completo: anualizar un solo mes multiplicándolo por doce convierte un diciembre fuerte en un año espectacular que nunca existió. Sale vacío si no hay doce meses de historia — no se calcula con los que haya.'},
     en:{t:'Trailing twelve months (TTM)', d:'The total of the twelve months ending at the selected period. It is the default basis because it closes a full seasonal cycle: annualizing a single month by multiplying by twelve turns a strong December into a spectacular year that never existed. It comes out empty if there are not twelve months of history — it is not computed from however many exist.'}},
   {cat:'razones', es:{t:'Ventas', d:'Los ingresos del periodo según el Estado de Resultados. En doce meses, las ventas de un año móvil completo. En el Grupo, sin las ventas entre empresas del grupo.'},
@@ -5439,8 +5439,6 @@ function ajRenderConfig(){
   h += `<table class="ajtabla"><tbody>
       <tr><td>${t('aj.cfg.cliente')}</td><td class="num">${ajEsc(CONFIG.cliente.nombre)}</td></tr>
       <tr><td>${t('aj.cfg.retencion')}</td><td class="num">${ret}</td></tr>
-      <tr><td>${t('aj.cfg.normas')}</td><td class="num">${
-        ajEsc((CONFIG.normas && CONFIG.normas.nombre) || '—')}</td></tr>
     </tbody></table>`;
 
   h += `<h4 style="margin-top:18px">${t('aj.cfg.erp')}</h4>`;
