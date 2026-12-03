@@ -179,6 +179,14 @@ class Capacidades:
     facturas_ap: bool = False
     multiempresa: bool = False           # una conexión por empresa del grupo
     taxonomia_flujo_nativa: bool = False # el ERP ya trae clasificación de flujo de efectivo
+    # EL ENCHUFE DEL DETECTIVE DE COSTOS. Un ERP que ya trae costo de ventas
+    # real o centros de costo puede entregar sus costos YA CLASIFICADOS con la
+    # forma canónica de `detective_costos.CAMPOS_CONTRATO`
+    # (origen='erp_declarado'). Si lo declara, esas filas entran directo y el
+    # detective no infiere nada para esa empresa. Hoy ningún conector lo
+    # implementa: está definido para que el primer cliente con ERP completo no
+    # obligue a rediseñar aguas abajo.
+    costos_clasificados: bool = False
 
     def faltantes_para_estados_financieros(self) -> List[str]:
         faltan = []
@@ -266,6 +274,10 @@ def _registrar_sap_b1():
             facturas_ap=True,
             multiempresa=True,          # una CompanyDB por empresa del grupo
             taxonomia_flujo_nativa=True,  # CashFlowLineItem existe en el esquema; falta confirmar si está configurada
+            # Networks registra el costo directo como gasto: el costo lo
+            # deduce el detective. Otro cliente de SAP con centros de costo
+            # podría declararlo cuando su conector lo implemente.
+            costos_clasificados=False,
         ),
         fn_probar=sap_b1.probar_conexion,
         fn_homologar=sap_b1.homologar,

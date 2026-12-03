@@ -410,7 +410,7 @@ def mes_parece_incompleto(saldos, cuentas, anio, mes,
 
 
 def fila_financiera(ini: str, anio: int, mes: int, datos=None,
-                    clave_norma: str = None) -> Dict:
+                    clave_norma: str = None, clasif_costos: Dict = None) -> Dict:
     """Los campos que necesitan las razones financieras, para un mes.
 
     `datos` permite pasar (cuentas, saldos) ya cargados: construir 81 filas
@@ -420,6 +420,15 @@ def fila_financiera(ini: str, anio: int, mes: int, datos=None,
     depreciación y amortización. Viaja como argumento —y no se lee de una
     variable global— para que el módulo sirva igual con dos clientes de normas
     distintas en la misma corrida.
+
+    `clasif_costos` es la clasificación del Detective de costos para esta
+    empresa ({código: clasificación}, ver detective_costos). Con ella el costo
+    del servicio se presenta POR FUNCIÓN —lo que el catálogo registró como
+    gasto pero es costo de prestar el servicio— en vez de leer solo la clase
+    Costo de Ventas. Solo se REPARTE el mismo total: costo + gastos de operación
+    no cambia, así que EBIT, EBITDA y utilidad quedan idénticos. Sin ella, el
+    comportamiento es el de siempre (útil para comparar y para las
+    verificaciones que leen el estado tal como se registró).
     """
     cuentas, saldos = datos if datos else cargar_empresa(ini)
     bal = av.balance_general(saldos, cuentas, anio, mes)
@@ -452,13 +461,33 @@ def fila_financiera(ini: str, anio: int, mes: int, datos=None,
             'es_cierre_anual': bal.get('es_cierre_anual', False),
             'mes_incompleto': False, 'descuadre': bal['descuadre'],
         }
+    costo, gastos = er['costo'], er['gastos_operacion']
+    funcion = {}
+    if clasif_costos is not None:
+        from detective_costos import costo_por_funcion
+        cf = costo_por_funcion(saldos, cuentas, anio, mes, clasif_costos)
+        total = costo + gastos
+        costo, gastos = cf['costo_servicio'], total - cf['costo_servicio']
+        funcion = {
+            'origen_costo': 'detective',
+            'costo_antes_dya': cf['costo_antes_dya'],
+            'dya_operativa': cf['dya_operativa'],
+            'costo_alta': cf['costo_alta'],
+            'costo_ic_directo': cf['costo_ic_directo'],
+            'costo_ic_cuentas': cf['costo_ic_cuentas'],
+            'costo_sin_clasificar': cf['sin_clasificar'],
+            'partidas_no_recurrentes': cf['no_recurrentes'],
+            # el costo tal como lo registró el catálogo, para mostrar lado a lado
+            'costo_registrado': er['costo'],
+        }
     return {
         'empresa': ini, 'anio': anio, 'mes': mes,
         'periodo': f'{anio}-{mes:02d}',
         # --- Estado de Resultados ---
         'ingresos': ing,
-        'costo_servicio': er['costo'],
-        'gastos_operacion': er['gastos_operacion'],
+        'costo_servicio': costo,
+        'gastos_operacion': gastos,
+        **funcion,
         'depreciacion': dep,
         'gastos_financieros': er['resultado_financiero'],
         'ebit': ebit,
@@ -491,11 +520,22 @@ def fila_financiera(ini: str, anio: int, mes: int, datos=None,
 
 
 def serie_financiera(ini: str, desde_anio: Optional[int] = None,
-                     clave_norma: str = None) -> List[Dict]:
-    """Todas las filas de una empresa, ordenadas."""
+                     clave_norma: str = None,
+                     reglas_costos: Optional[List[Dict]] = None) -> List[Dict]:
+    """Todas las filas de una empresa, ordenadas.
+
+    `reglas_costos` (ya validadas, ver detective_costos) activa el costo por
+    función. La clasificación se hace UNA vez por empresa, no por mes: las
+    mismas reglas para todos los periodos.
+    """
     cuentas, saldos = cargar_empresa(ini)
     pers = sorted({(s['anio'], s['mes']) for s in saldos})
     if desde_anio:
         pers = [p for p in pers if p[0] >= desde_anio]
-    return [fila_financiera(ini, a, m, (cuentas, saldos), clave_norma)
+    clasif = None
+    if reglas_costos is not None:
+        from detective_costos import clasificar_catalogo_resultados
+        clasif = clasificar_catalogo_resultados(cuentas, ini, reglas_costos,
+                                                clave_norma)
+    return [fila_financiera(ini, a, m, (cuentas, saldos), clave_norma, clasif)
             for a, m in pers]

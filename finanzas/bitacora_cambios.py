@@ -70,6 +70,7 @@ ACTOS = {
     'bloqueo':     'Volvió a bloquear los campos calculados',
     'aplicacion':  'Aplicó un lote de cambios',
     'meta':        'Fijó o quitó una meta del semáforo',
+    'regla_costo': 'Cambió una regla del detective de costos',
     'consulta':    'Consultó la bitácora',
     'exportacion': 'Exportó la hoja de captura',
 }

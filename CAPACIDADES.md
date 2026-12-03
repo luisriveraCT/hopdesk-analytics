@@ -62,6 +62,9 @@ Cómo se escriben las piezas (entre comillas invertidas):
 | Ventas y flujo | Ventas, su crecimiento contra el mismo periodo del año anterior, flujo de operación (EBITDA − impuestos − aumento del capital de trabajo) y flujo sobre ventas; en el mes, en doce meses y por cualquier periodicidad | `t:tf.fam.crecimiento` `finanzas/razones_financieras.py` `dashboard/exportar_kpis.py` |
 | Nombres de los indicadores en dos idiomas | Cada indicador trae su nombre en inglés y todas las pantallas lo toman de un solo lugar | `kpNombreInd()` |
 | Huecos honestos | Lo que no se puede calcular con honestidad no se muestra, y dice por qué | `kpAvisosDe()` `finanzas/razones_financieras.py` |
+| Rentabilidad por función | Margen bruto por función y antes de D&A, semáforo de confianza del costo, costo registrado contra inferido, partidas no recurrentes e intercompañía del Grupo por causa | `kpRentPintar()` `#kpRent` `t:rc.t` `finanzas/detective_costos.py` |
+| De dónde sale el costo | Cada cifra del costo del servicio hasta su cuenta, la regla que la clasificó y el porqué; cuadra con el costo publicado | `rcDetalle()` `t:rc.ver` |
+| Reglas de costo editables | Revisar y corregir las reglas del detective (incluida una corrección por cuenta), con bitácora; se aplican en la siguiente actualización de datos | `ajRenderReglas()` `ajMontarReglas()` `rcGuardar()` `finanzas/configuracion/configurar.py` |
 
 ## Análisis de indicadores (Avanzado)
 

@@ -146,12 +146,105 @@ SEMILLA_CONVENCIONES = {
     # la meta. Lo decide quien fija las metas.
     'holgura_semaforo': '0.10',
     # Dentro de qué banda una tasa efectiva de impuestos es utilizable. La de
-    # aquí cubre el régimen mexicano (ISR 30% más PTU 10% sobre otra base, que
-    # en la práctica da 35-45%) con holgura. Un cliente en otra jurisdicción
+    # aquí cubre el régimen mexicano (ISR 30%, con diferencias permanentes que
+    # en la práctica la mueven varios puntos) con holgura. Desde dic-2026 la
+    # PTU ya no entra a esta tasa: es gasto de operación. Un cliente en otra jurisdicción
     # tiene otra banda: con ésta se le marcarían como no confiables tasas
     # perfectamente normales de su país.
     'banda_tasa_efectiva': '0.0,0.60',
 }
+
+# Reglas del Detective de costos (finanzas/detective_costos.py) para el catálogo
+# de Networks. Describen CÓMO USA ESTE CLIENTE su catálogo, por eso no son de
+# fábrica: en Networks el costo directo se registra en "Gastos de Operación" y
+# en "Gastos Partes Relacionadas", y el rubro "Costo de Ventas" queda casi vacío.
+#
+# Las de confianza 'media' son SUPUESTOS que esperan la decisión del cliente
+# (reporte RENT paso 0, §4). Cuando decida, la regla se edita en su
+# configuración y pasa a 'confirmada'; esta semilla no vuelve a tocarla.
+# Sin cifras: solo nombres de cuentas y criterios.
+SEMILLA_REGLAS_COSTOS = [
+    {'id': 'nw-operacion-directo',
+     'cuando': {'clase': ['GASTO'], 'rama': ['gastos de operacion']},
+     'categoria': 'costo_directo', 'confianza': 'alta',
+     'porque': 'Networks registra aquí el costo directo del servicio: diésel, '
+               'casetas, maniobras, refacciones, llantas, fletes.'},
+    {'id': 'nw-operacion-ambiguo',
+     'cuando': {'clase': ['GASTO'], 'rama': ['gastos de operacion'],
+                'nombre': ['gastos no reunen requisitos', 'telefonia celular']},
+     'categoria': 'costo_directo', 'confianza': 'media',
+     'porque': 'Está en Gastos de Operación, pero el concepto no dice si es del '
+               'servicio o administrativo.'},
+    {'id': 'nw-agente-aduanal',
+     'cuando': {'clase': ['GASTO'], 'nombre': ['honorarios agente aduanal']},
+     'categoria': 'costo_directo', 'confianza': 'alta',
+     'porque': 'El despacho aduanal es parte del servicio que se le cobra al cliente.'},
+    {'id': 'nw-ic-servicio-operativo',
+     'cuando': {'clase': ['GASTO'], 'rama': ['partes relacionadas'],
+                'nombre': ['flete', 'maniobra', 'renta de equipo', 'renta patio',
+                           'patio de maniobras', 'renta de montacarga',
+                           'servicios logistic']},
+     'categoria': 'costo_directo', 'intercompania': True, 'confianza': 'alta',
+     'porque': 'Servicio operativo comprado a otra empresa del grupo (flete, '
+               'maniobra, equipo, patio): costo directo; se elimina al consolidar.'},
+    {'id': 'nw-ic-administrativo',
+     'cuando': {'clase': ['GASTO'], 'rama': ['partes relacionadas']},
+     'categoria': 'gasto_operacion', 'intercompania': True, 'confianza': 'alta',
+     'porque': 'Servicio administrativo de otra empresa del grupo (oficina, '
+               'consultoría, marketing, representación); se elimina al consolidar.'},
+    {'id': 'nw-nomina-servicio-interno',
+     'cuando': {'empresas': ['NG', 'NL', 'NRS'], 'clase': ['GASTO'], 'rama': ['nomina']},
+     'categoria': 'gasto_operacion', 'subcategoria': 'personal', 'confianza': 'alta',
+     'porque': 'Empresas de servicio al propio grupo: su personal no opera '
+               'transporte ni crossdock, es gasto de operación.'},
+    # --- Supuestos que decide Luis (RENT paso 0, §4) ---------------------------
+    {'id': 'nw-d1-nomina-operativa',
+     'cuando': {'empresas': ['NTS', 'NCS'], 'clase': ['GASTO'], 'rama': ['nomina']},
+     'categoria': 'costo_directo', 'subcategoria': 'personal_operativo',
+     'confianza': 'confirmada',
+     'porque': 'Decisión del cliente (2026-12-03): la nómina de NTS (operadores) y '
+               'de NCS (cuadrilla del crossdock) es costo directo.'},
+    {'id': 'nw-d2-renta-crossdock',
+     'cuando': {'empresas': ['NCS'], 'clase': ['GASTO'],
+                'rama': ['partes relacionadas'], 'nombre': ['renta de inmueble']},
+     'categoria': 'costo_directo', 'subcategoria': 'ocupacion_operativa',
+     'intercompania': True, 'confianza': 'alta',
+     'porque': 'Decidido por el equipo (2026-12-03): el costo se presenta por '
+               'función, y la nave que NCS renta a NRS es donde se presta el '
+               'crossdock. Para el Grupo se elimina de todos modos.'},
+    {'id': 'nw-d3-seguro-flota',
+     'cuando': {'empresas': ['NTS'], 'clase': ['GASTO'],
+                'nombre': ['primas de seguro', 'primas seguros']},
+     'categoria': 'costo_directo', 'subcategoria': 'seguro_flota',
+     'confianza': 'alta',
+     'porque': 'Decidido por el equipo (2026-12-03): en NTS la prima de seguro es '
+               'de la flota con que se presta el servicio; por función, es costo '
+               'del servicio.'},
+    {'id': 'nw-dya-inmuebles-nrs',
+     'cuando': {'empresas': ['NRS'], 'clase': ['GASTO'], 'es_dya': True,
+                'nombre': ['edificio', 'edificios', 'inmueble', 'inmuebles']},
+     'categoria': 'dya', 'subcategoria': 'operativa', 'confianza': 'alta',
+     'porque': 'NRS presta su servicio rentando inmuebles: la depreciación de sus '
+               'edificios es costo de ese servicio.'},
+]
+
+# Quiénes FINANCIAN a las empresas aunque lleguen como "compras" (facturas de
+# proveedor). Lo que facturan no es costo: la deuda vive en el pasivo y sus
+# intereses y comisiones son financieros. Se reconocen por nombre (y por RFC si
+# se captura).
+#
+# VACÍA A PROPÓSITO: son nombres de terceros con los que trata el cliente, y
+# eso es dato del cliente, no código. Se siembran desde un archivo JSON que
+# vive fuera del repositorio:
+#     configurar.py --sembrar-reglas-costos --codigo-ya-publicado \
+#                   --financiadores RUTA.json
+# con la forma [{"id", "nombre": [términos], "rfc": [opcional], "porque"}].
+SEMILLA_CONTRAPARTES_FINANCIAMIENTO = []
+
+# D4 (margen bruto por función, con la depreciación operativa dentro) y D5
+# (cada empresa con su intercompañía, el Grupo sin ella) no son reglas sino cómo
+# se presenta el estado: viven en `detective_costos._renglones` y
+# `resumen_grupo`, y están explicadas en finanzas/CRITERIOS_DETECTIVE.md.
 
 SEMILLA_METAS = {
     'roe': 0.18,
@@ -536,6 +629,149 @@ def sembrar_politica(cliente: Cliente, almacen) -> None:
     fijar_politica(cliente, almacen)
 
 
+def sembrar_reglas_costos(cliente: Cliente, almacen, financiadores=None) -> None:
+    """Agrega las reglas semilla del Detective que falten, por id, sin pisar
+    ninguna que ya exista: si el cliente ya decidió sobre una regla, su
+    versión gana.
+
+    ORDEN DE DESPLIEGUE: el campo `reglas_costos` es nuevo en la política. Un
+    servidor con código anterior no lo conoce y falla al leer la configuración.
+    Esto se corre DESPUÉS de publicar el código que lo trae, nunca antes.
+    """
+    from detective_costos import validar_reglas, validar_financiadores
+    pol = cliente.politica
+    tiene = {r.get('id') for r in pol.reglas_costos}
+    nuevas = [r for r in SEMILLA_REGLAS_COSTOS if r['id'] not in tiene]
+    tiene_f = {f.get('id') for f in pol.contrapartes_financiamiento}
+    semilla_f = SEMILLA_CONTRAPARTES_FINANCIAMIENTO + list(financiadores or [])
+    nuevas_f = [f for f in semilla_f if f['id'] not in tiene_f]
+    validar_reglas(pol.reglas_costos + nuevas)   # falla antes de escribir
+    validar_financiadores(pol.contrapartes_financiamiento + nuevas_f)
+    if not nuevas and not nuevas_f:
+        print('Las reglas de costos ya estaban completas; no se cambió nada.')
+        return
+    pol.reglas_costos.extend(json.loads(json.dumps(nuevas)))
+    pol.contrapartes_financiamiento.extend(json.loads(json.dumps(nuevas_f)))
+    repo.guardar_cliente(almacen, cliente)
+    print(f'Agregadas {len(nuevas)} reglas de costos y {len(nuevas_f)} contrapartes '
+          f'de financiamiento. Las existentes no se tocaron.')
+
+
+CATEGORIAS_EDITABLES = ('costo_directo', 'gasto_operacion', 'no_recurrente', 'dya',
+                        'financiero', 'otros', 'impuestos', 'ingreso')
+
+
+def cambiar_reglas_costos(almacen, cliente_id: str, cambios):
+    """Aplica cambios a las reglas del Detective de costos. Una sola puerta,
+    la misma que usará cualquier pantalla.
+
+    Cada cambio es uno de:
+      {'op': 'editar', 'id', 'categoria'?, 'confianza'?, 'porque'?}
+      {'op': 'cuenta', 'cuenta', 'empresa'?, 'categoria', 'porque'}
+          crea o reemplaza una corrección para UNA cuenta (la regla más
+          específica que existe), con confianza 'confirmada': la puso el cliente.
+      {'op': 'quitar', 'id'}
+
+    Devuelve (aplicados, rechazados, reglas resultantes). Cada cambio se valida
+    por separado —también contra el juego COMPLETO de reglas, que tiene que
+    seguir siendo válido— y se guardan los que pasan. Escritura con comparación
+    de versión, igual que las metas: se lee al escribir y, si alguien escribió
+    en medio, se reintenta sobre lo nuevo.
+
+    Lo que cambia aquí se ve en los márgenes en la siguiente actualización de
+    datos: el costo por función se calcula con los saldos del ERP, que el
+    servidor no tiene.
+    """
+    from almacen import actualizar_con_reintento
+    from detective_costos import validar_reglas, ErrorRegla
+
+    aplicados, rechazados = [], []
+
+    def aplicar(reglas, c, emps):
+        reglas = [dict(r) for r in reglas]
+        op = c.get('op')
+        if op == 'editar':
+            r = next((x for x in reglas if x.get('id') == c.get('id')), None)
+            if r is None:
+                raise ErrorConfiguracion(f'No existe la regla {c.get("id")!r}.')
+            antes = {k: r.get(k) for k in ('categoria', 'confianza', 'porque')}
+            for k in ('categoria', 'confianza', 'porque'):
+                if c.get(k) is not None:
+                    r[k] = c[k]
+            if r.get('categoria') not in CATEGORIAS_EDITABLES:
+                raise ErrorConfiguracion(f'Categoría inválida {r.get("categoria")!r}.')
+            despues = {k: r.get(k) for k in antes}
+            return reglas, (('cambio', r['id'], antes, despues) if antes != despues else None)
+        if op == 'cuenta':
+            cuenta = str(c.get('cuenta') or '').strip()
+            emp = str(c.get('empresa') or '').strip().upper()
+            if not cuenta:
+                raise ErrorConfiguracion('Falta el número de cuenta.')
+            if emp and emp not in emps:
+                raise ErrorConfiguracion(f'No existe la empresa {emp!r}.')
+            if c.get('categoria') not in CATEGORIAS_EDITABLES:
+                raise ErrorConfiguracion(f'Categoría inválida {c.get("categoria")!r}.')
+            if not str(c.get('porque') or '').strip():
+                raise ErrorConfiguracion('Una corrección necesita su porqué.')
+            rid = f'cuenta-{emp or "todas"}-{cuenta}'
+            nueva = {'id': rid, 'cuando': {'cuentas': [cuenta]},
+                     'categoria': c['categoria'], 'confianza': 'confirmada',
+                     'porque': str(c['porque']).strip()}
+            if emp:
+                nueva['cuando']['empresas'] = [emp]
+            previa = next((x for x in reglas if x.get('id') == rid), None)
+            reglas = [x for x in reglas if x.get('id') != rid] + [nueva]
+            return reglas, ('cambio' if previa else 'captura', rid, previa, nueva)
+        if op == 'quitar':
+            r = next((x for x in reglas if x.get('id') == c.get('id')), None)
+            if r is None:
+                raise ErrorConfiguracion(f'No existe la regla {c.get("id")!r}.')
+            return [x for x in reglas if x.get('id') != c.get('id')], \
+                ('borrado', r['id'], r, None)
+        raise ErrorConfiguracion(f'Operación desconocida {op!r}.')
+
+    def transformar(datos):
+        if not datos:
+            raise ErrorConfiguracion(f'No existe la configuración del cliente {cliente_id}.')
+        aplicados.clear()
+        rechazados.clear()
+        d = dict(datos)
+        pol = dict(d.get('politica') or {})
+        emps = {e.get('iniciales') for e in (d.get('empresas') or [])}
+        reglas = list(pol.get('reglas_costos') or [])
+        for c in cambios or []:
+            try:
+                nuevas, hecho = aplicar(reglas, c, emps)
+                validar_reglas(nuevas)            # el juego completo sigue válido
+            except (ErrorConfiguracion, ErrorRegla) as e:
+                rechazados.append({'cambio': c, 'motivo': str(e)})
+                continue
+            reglas = nuevas
+            if hecho:
+                aplicados.append(hecho)
+        pol['reglas_costos'] = reglas
+        d['politica'] = pol
+        Cliente.de_dict(d)          # que lo escrito siga siendo un cliente válido
+        return d
+
+    if cambios:
+        actualizar_con_reintento(almacen, f'clientes/{cliente_id}/configuracion.json',
+                                 transformar)
+    cli = repo.cargar_cliente(almacen, cliente_id)
+    return list(aplicados), list(rechazados), list(cli.politica.reglas_costos)
+
+
+def mostrar_reglas_costos(cliente: Cliente) -> None:
+    reglas = cliente.politica.reglas_costos
+    if not reglas:
+        print('El cliente no tiene reglas de costos: el detective usa solo las de '
+              'fábrica, y lo que ellas no reconozcan sale "sin clasificar".')
+        return
+    for r in reglas:
+        print(f"  [{r.get('confianza', '?'):<10}] {r.get('id')}: "
+              f"{json.dumps(r.get('cuando'), ensure_ascii=False)} -> {r.get('categoria')}")
+
+
 # ---------------------------------------------------------------------------
 # METAS DEL SEMÁFORO — las reglas viven aquí y solo aquí
 # ---------------------------------------------------------------------------
@@ -774,6 +1010,16 @@ def main():
     ap.add_argument('--sembrar-politica', action='store_true',
                     help='llena supuestos y metas de arranque en un cliente '
                          'creado antes de que existiera la política')
+    ap.add_argument('--reglas-costos', action='store_true',
+                    help='muestra las reglas del Detective de costos del cliente')
+    ap.add_argument('--sembrar-reglas-costos', action='store_true',
+                    help='agrega las reglas semilla del Detective que falten. '
+                         'Solo DESPUÉS de publicar el código que las conoce.')
+    ap.add_argument('--codigo-ya-publicado', action='store_true',
+                    help='confirma que el servidor ya corre código con reglas_costos')
+    ap.add_argument('--financiadores', metavar='RUTA.json',
+                    help='con --sembrar-reglas-costos: contrapartes de financiamiento '
+                         'del cliente (archivo fuera del repositorio)')
     ap.add_argument('--publicar', action='store_true')
     args = ap.parse_args()
 
@@ -794,6 +1040,19 @@ def main():
         detectar_interco(cliente, almacen)
     elif args.sembrar_politica:
         sembrar_politica(cliente, almacen)
+    elif args.reglas_costos:
+        mostrar_reglas_costos(cliente)
+    elif args.sembrar_reglas_costos:
+        if not args.codigo_ya_publicado:
+            print('Alto: un servidor con código anterior no conoce reglas_costos y '
+                  'fallaría al leer la configuración. Publica primero el código y '
+                  'repite con --codigo-ya-publicado.')
+            return
+        fin = None
+        if args.financiadores:
+            with open(args.financiadores, encoding='utf-8') as fh:
+                fin = json.load(fh)
+        sembrar_reglas_costos(cliente, almacen, fin)
     elif args.politica is not None:
         fijar_politica(cliente, almacen, args.politica or None)
     elif args.retencion:

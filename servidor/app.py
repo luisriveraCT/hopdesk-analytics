@@ -454,6 +454,9 @@ def estado_actual(almacen=None, cliente=None, entradas_obj=None):
     except Exception:                                        # noqa: BLE001
         catalogo = None
     return {'entradas': ent.entradas, 'metas': cliente.politica.todas_las_metas(ents),
+            # Las reglas de costo VIGENTES en la configuración: pueden ser más
+            # nuevas que las que se usaron para calcular lo publicado.
+            'reglas_costos': list(getattr(cliente.politica, 'reglas_costos', []) or []),
             'series': series, 'periodicas': periodicas, 'catalogo': catalogo,
             'bitacora': bitacora, 'bitacora_actos': bc.ACTOS}
 
@@ -647,6 +650,45 @@ def server(input, output, session):        # noqa: A002
             print('ERROR al guardar:', traceback.format_exc(),
                   file=sys.stderr, flush=True)
             await session.send_custom_message('entradas_guardadas', {
+                'ok': False,
+                'mensaje': f'No se pudo guardar ({type(e).__name__}). '
+                           f'El detalle quedó en el registro del servidor.'})
+
+    # REGLAS DEL DETECTIVE DE COSTOS. Misma puerta que la línea de comandos
+    # (configurar.cambiar_reglas_costos), misma bitácora, mismo número de envío
+    # para que Shiny vea un valor nuevo cada vez. Los márgenes NO se recalculan
+    # aquí: el costo por función sale de los saldos del ERP, que este servidor
+    # no tiene; la regla se aplica en la siguiente actualización de datos, y la
+    # página lo dice.
+    @reactive.effect
+    @reactive.event(input.guardar_reglas_costos)
+    async def _guardar_reglas():
+        lote = input.guardar_reglas_costos() or {}
+        autor = _autor_de(session)
+        cambios = lote.get('cambios') or []
+        print(f'guardar_reglas_costos: {len(cambios)} cambio(s) de {autor}',
+              file=sys.stderr, flush=True)
+        try:
+            if not cambios:
+                await session.send_custom_message(
+                    'reglas_guardadas', {'ok': False, 'mensaje': 'El lote no traía cambios.'})
+                return
+            import configurar as cfg
+            almacen = repo.almacen_por_defecto()
+            cliente = repo.cliente_actual(almacen)
+            aplicados, rechazados, reglas = cfg.cambiar_reglas_costos(
+                almacen, cliente.id, cambios)
+            for acto, rid, de, a in aplicados:
+                bc.registrar(almacen, cliente, 'regla_costo', autor,
+                             {'campo': rid, 'tipo': acto, 'de': de, 'a': a},
+                             origen='tablero')
+            await session.send_custom_message('reglas_guardadas', {
+                'ok': not rechazados, 'aplicados': len(aplicados),
+                'rechazados': rechazados, 'reglas': reglas, 'autor': autor})
+        except Exception as e:                               # noqa: BLE001
+            print('ERROR al guardar reglas:', traceback.format_exc(),
+                  file=sys.stderr, flush=True)
+            await session.send_custom_message('reglas_guardadas', {
                 'ok': False,
                 'mensaje': f'No se pudo guardar ({type(e).__name__}). '
                            f'El detalle quedó en el registro del servidor.'})

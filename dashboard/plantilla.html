@@ -631,6 +631,22 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .sem[data-e="Verde"] .f,.sem[data-e="Verde"] .v{color:var(--sem-ok)}
 .sem[data-e="Amarillo"] .f,.sem[data-e="Amarillo"] .v{color:var(--sem-warn)}
 .sem[data-e="Rojo"] .f,.sem[data-e="Rojo"] .v{color:var(--sem-bad)}
+/* Rentabilidad por función (detective de costos) */
+.rcconf{display:inline-block;margin-top:6px;font-size:10.5px;font-weight:600;
+  padding:2px 7px;border-radius:999px;border:1px solid currentColor}
+.rcconf[data-e="Verde"]{color:var(--sem-ok)}
+.rcconf[data-e="Amarillo"]{color:var(--sem-warn)}
+.rcconf[data-e="Rojo"]{color:var(--sem-bad)}
+.rcnota{font-size:11px;color:var(--muted);margin:10px 18px 0;line-height:1.5}
+.rcacc{margin:12px 18px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rcdet{margin:0 18px 18px;overflow-x:auto}
+.rcdet td.num,.rcdet th.num{text-align:right;font-family:var(--mono);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.rcdet tr.sin td{color:var(--sem-bad)}
+.rcdet tfoot td{font-weight:600;border-top:1px solid var(--line-2)}
+.rcreglas select,.rcreglas input[type=text]{font:inherit;font-size:11.5px;max-width:100%}
+.rcreglas input[type=text]{width:100%}
+.rcpend{margin-top:10px;font-size:11.5px}
 .tblwrap{border-top:1px solid var(--line-2);overflow-x:auto}
 .kptab{width:100%;border-collapse:collapse;font-size:12.5px}
 .kptab th{text-align:left;font-size:10px;font-weight:600;color:var(--muted);
@@ -1062,6 +1078,13 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
       <p data-i18n="kp.sem.s">Indicadores con objetivo definido en configuración</p>
     </div><div class="card-tools"></div></div>
     <div class="sempanel" id="kpSem"></div>
+  </section>
+  <section class="card" id="kpRentCard">
+    <div class="card-h"><div class="t">
+      <h2><span data-i18n="rc.t">Rentabilidad por función</span><button class="help" type="button" data-help="rc.help">?</button></h2>
+      <p data-i18n="rc.s">Costo del servicio deducido de cada cuenta, con su confianza</p>
+    </div><div class="card-tools"></div></div>
+    <div id="kpRent"></div>
   </section>
   <section class="card" id="kpSerieCard">
     <div class="card-h"><div class="t">
@@ -2116,6 +2139,48 @@ const I18N = {
     'aj.cfg.conectada':'Conectada','aj.cfg.pendiente':'Pendiente de alta en el ERP',
     'aj.cfg.donde':'Las credenciales del ERP no se muestran aquí ni viajan a esta página: se capturan y se guardan cifradas en la máquina que ejecuta la extracción.',
     'aj.sec.bitacora':'Actualizaciones','aj.sec.fuentes':'Datos y fuentes',
+    'aj.sec.reglas':'Reglas de costo',
+    'rc.t':'Rentabilidad por función','rc.s':'Costo del servicio deducido de cada cuenta, con su confianza',
+    'rc.help':'El catálogo contable registra buena parte del costo del servicio (diésel, casetas, maniobras, fletes entre empresas) como gasto. Aquí ese costo se deduce cuenta por cuenta con reglas explícitas, y el margen bruto se presenta por función: incluye la depreciación de los equipos con que se presta el servicio. El semáforo dice qué parte del costo se clasificó con confianza alta o confirmada (verde desde 90 %, ámbar desde 70 %). La utilidad no cambia: solo cambia en qué renglón se presenta cada peso.',
+    'rc.sindetective':'Este periodo no trae costo por función. Se calcula en la actualización de datos con las reglas del detective de costos.',
+    'rc.mb':'Margen bruto (por función)','rc.mb.n':'Incluye la depreciación de los equipos de operación',
+    'rc.mad':'Margen bruto antes de D&A','rc.mad.n':'Sin la depreciación de los equipos de operación',
+    'rc.cs':'Costo del servicio (inferido)','rc.cs.n':'Deducido de cada cuenta por el detective',
+    'rc.reg':'Costo de ventas registrado','rc.reg.n':'Tal como está en la contabilidad',
+    'rc.sin':'Sin clasificar','rc.sin.n':'Cuentas que ninguna regla reconoce: quedan en gasto',
+    'rc.icfuera':'IC fuera de cuentas IC','rc.icfuera.n':'Compras entre empresas registradas en otras cuentas: estructural',
+    'rc.icdesfase':'IC en desfase de facturas','rc.icdesfase.n':'Facturado por una empresa y aún no registrado por la otra',
+    'rc.conf.badge':'Confianza del costo {v}',
+    'rc.nota':'Cifra inferida por el detective de costos (reglas versión {v}). Estados Financieros muestra el costo tal como se registró en la contabilidad. Desde dic-2026 la PTU se presenta como gasto de personal, con todo el histórico recalculado igual.',
+    'rc.ver':'Ver de dónde sale','rc.ocultar':'Ocultar detalle','rc.irreglas':'Revisar reglas',
+    'rc.det.sinmeses':'No hay doce meses de historia para este corte.',
+    'rc.det.empresa':'Empresa','rc.det.cuenta':'Cuenta','rc.det.nombre':'Nombre','rc.det.monto':'Monto',
+    'rc.det.cat':'Categoría','rc.det.conf':'Confianza','rc.det.regla':'Regla','rc.det.porque':'Por qué',
+    'rc.det.operativa':'operativa','rc.det.ic':'intercompañía',
+    'rc.det.elim':'Eliminación intercompañía','rc.det.total':'Costo del servicio',
+    'rc.det.cuadra':'Cuadra con el costo publicado.','rc.det.nocuadra':'No cuadra con el costo publicado ({p}): revisar.',
+    'rc.cat.nr':'No recurrente',
+    'rc.nr':'Partidas no recurrentes','rc.nr.n':'Dentro del EBITDA; se revelan aparte (activo fijo, no deducibles)',
+    'rc.cat.cd':'Costo directo','rc.cat.go':'Gasto de operación','rc.cat.dya':'D&A','rc.cat.fin':'Financiero',
+    'rc.cat.otros':'Otros','rc.cat.imp':'Impuestos','rc.cat.ing':'Ingreso','rc.cat.sin':'Sin clasificar',
+    'rc.conf.confirmada':'Confirmada','rc.conf.alta':'Alta','rc.conf.media':'Media','rc.conf.baja':'Baja',
+    'rc.aj.title':'Reglas del detective de costos',
+    'rc.aj.desc':'Cada regla dice qué categoría recibe una cuenta y por qué. Gana la más específica: una corrección por cuenta gana sobre una por nombre, y ésa sobre una por rubro. Las de confianza media son supuestos.',
+    'rc.aj.vacio':'Esta publicación no trae reglas de costo.',
+    'rc.aj.porpublicar':'Hay reglas guardadas más nuevas que las publicadas. Los márgenes cambian en la siguiente actualización de datos.',
+    'rc.aj.version':'Versión de reglas de lo publicado: {v}',
+    'rc.aj.regla':'Regla','rc.aj.quitar':'Quitar esta regla',
+    'rc.aj.c.empresas':'empresas','rc.aj.c.cuentas':'cuentas','rc.aj.c.rama':'rubro','rc.aj.c.nombre':'nombre',
+    'rc.aj.c.excepto':'excepto','rc.aj.c.dya':'depreciación o amortización',
+    'rc.aj.cuenta.t':'Corrección por cuenta','rc.aj.cuenta.d':'Para una cuenta concreta. Queda como confirmada y gana sobre cualquier otra regla.',
+    'rc.aj.agregar':'Agregar','rc.aj.faltan':'Falta la cuenta o el porqué.',
+    'rc.aj.pendientes':'{n} cambio(s) sin guardar.',
+    'rc.aj.guardar':'Guardar reglas',
+    'rc.aj.nota':'Se guarda en la configuración; los márgenes cambian en la siguiente actualización de datos.',
+    'rc.aj.sinservidor':'Las reglas se guardan solo con la aplicación en línea.',
+    'rc.aj.guardado':'{n} cambio(s) guardado(s). Se aplican en la siguiente actualización de datos.',
+    'rc.aj.rechazado':'No se guardó todo: {m}',
+    'rc.aj.fabrica':'Reglas de fábrica (no editables)','rc.aj.limitaciones':'Limitaciones conocidas',
     'aj.bit.title':'Bitácora de actualizaciones',
     'aj.bit.desc':'Cambios detectados en periodos ya extraídos. La contabilidad se corrige hacia atrás; aquí queda registrado qué cambió, cuándo y en qué periodo.',
     'aj.bit.vacio':'Todavía no hay registros. La bitácora compara cada extracción contra la anterior, así que el primer registro aparece después de la segunda actualización de datos.',
@@ -2646,6 +2711,48 @@ const I18N = {
     'aj.cfg.conectada':'Connected','aj.cfg.pendiente':'Pending ERP setup',
     'aj.cfg.donde':'ERP credentials are neither shown here nor sent to this page: they are captured and stored encrypted on the machine that runs the extraction.',
     'aj.sec.bitacora':'Updates','aj.sec.fuentes':'Data & sources',
+    'aj.sec.reglas':'Cost rules',
+    'rc.t':'Profitability by function','rc.s':'Cost of service inferred from each account, with its confidence',
+    'rc.help':'The chart of accounts records much of the cost of service (diesel, tolls, handling, freight between companies) as expense. Here that cost is inferred account by account with explicit rules, and gross margin is presented by function: it includes depreciation of the equipment used to deliver the service. The light shows how much of the cost was classified with high or confirmed confidence (green from 90%, amber from 70%). Profit does not change: only the line where each peso is presented.',
+    'rc.sindetective':'This period has no cost by function. It is computed at the data refresh with the cost detective rules.',
+    'rc.mb':'Gross margin (by function)','rc.mb.n':'Includes depreciation of operating equipment',
+    'rc.mad':'Gross margin before D&A','rc.mad.n':'Without depreciation of operating equipment',
+    'rc.cs':'Cost of service (inferred)','rc.cs.n':'Inferred from each account by the detective',
+    'rc.reg':'Recorded cost of sales','rc.reg.n':'As recorded in the books',
+    'rc.sin':'Unclassified','rc.sin.n':'Accounts no rule recognizes: they stay in expenses',
+    'rc.icfuera':'IC outside IC accounts','rc.icfuera.n':'Purchases between companies booked in other accounts: structural',
+    'rc.icdesfase':'IC invoice timing gap','rc.icdesfase.n':'Invoiced by one company and not yet booked by the other',
+    'rc.conf.badge':'Cost confidence {v}',
+    'rc.nota':'Figure inferred by the cost detective (rules version {v}). Financial Statements shows cost as recorded in the books. Since Dec-2026 employee profit sharing is presented as a personnel expense, with all history recalculated the same way.',
+    'rc.ver':'See where it comes from','rc.ocultar':'Hide detail','rc.irreglas':'Review rules',
+    'rc.det.sinmeses':'There are not twelve months of history for this period.',
+    'rc.det.empresa':'Company','rc.det.cuenta':'Account','rc.det.nombre':'Name','rc.det.monto':'Amount',
+    'rc.det.cat':'Category','rc.det.conf':'Confidence','rc.det.regla':'Rule','rc.det.porque':'Why',
+    'rc.det.operativa':'operating','rc.det.ic':'intercompany',
+    'rc.det.elim':'Intercompany elimination','rc.det.total':'Cost of service',
+    'rc.det.cuadra':'Matches the published cost.','rc.det.nocuadra':'Does not match the published cost ({p}): review.',
+    'rc.cat.nr':'Non-recurring',
+    'rc.nr':'Non-recurring items','rc.nr.n':'Inside EBITDA; disclosed separately (fixed assets, non-deductible)',
+    'rc.cat.cd':'Direct cost','rc.cat.go':'Operating expense','rc.cat.dya':'D&A','rc.cat.fin':'Financial',
+    'rc.cat.otros':'Other','rc.cat.imp':'Taxes','rc.cat.ing':'Revenue','rc.cat.sin':'Unclassified',
+    'rc.conf.confirmada':'Confirmed','rc.conf.alta':'High','rc.conf.media':'Medium','rc.conf.baja':'Low',
+    'rc.aj.title':'Cost detective rules',
+    'rc.aj.desc':'Each rule says which category an account gets and why. The most specific wins: a per-account correction beats a name rule, which beats a group rule. Medium-confidence rules are assumptions.',
+    'rc.aj.vacio':'This publication has no cost rules.',
+    'rc.aj.porpublicar':'There are saved rules newer than the published ones. Margins change at the next data refresh.',
+    'rc.aj.version':'Rules version of the published data: {v}',
+    'rc.aj.regla':'Rule','rc.aj.quitar':'Remove this rule',
+    'rc.aj.c.empresas':'companies','rc.aj.c.cuentas':'accounts','rc.aj.c.rama':'group','rc.aj.c.nombre':'name',
+    'rc.aj.c.excepto':'except','rc.aj.c.dya':'depreciation or amortization',
+    'rc.aj.cuenta.t':'Per-account correction','rc.aj.cuenta.d':'For one specific account. It is saved as confirmed and beats any other rule.',
+    'rc.aj.agregar':'Add','rc.aj.faltan':'The account or the reason is missing.',
+    'rc.aj.pendientes':'{n} unsaved change(s).',
+    'rc.aj.guardar':'Save rules',
+    'rc.aj.nota':'Saved to the configuration; margins change at the next data refresh.',
+    'rc.aj.sinservidor':'Rules can only be saved with the online app.',
+    'rc.aj.guardado':'{n} change(s) saved. They apply at the next data refresh.',
+    'rc.aj.rechazado':'Not everything was saved: {m}',
+    'rc.aj.fabrica':'Built-in rules (not editable)','rc.aj.limitaciones':'Known limitations',
     'aj.bit.title':'Update log',
     'aj.bit.desc':'Changes detected in periods already extracted. Accounting gets corrected backwards; this records what changed, when, and in which period.',
     'aj.bit.vacio':'No entries yet. The log compares each extraction against the previous one, so the first entry appears after the second data update.',
@@ -5257,6 +5364,7 @@ const AJ_ICONOS = {
   entradas: '<path d="M3 4h14v12H3z"/><path d="M3 8h14M7 8v8"/>',
   bitacora:'<path d="M5 3.5h10v13H5z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3" stroke-linecap="round"/>',
   fuentes:'<ellipse cx="10" cy="5.5" rx="5.5" ry="2.2"/><path d="M4.5 5.5v9c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2v-9"/><path d="M4.5 10c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2"/>',
+  reglas:'<path d="M4 5h12M4 10h12M4 15h7" stroke-linecap="round"/><circle cx="15" cy="15" r="2"/>',
 };
 
 /* Escapador propio: el `esc` que existe más arriba es local a otra función y
@@ -5385,11 +5493,304 @@ function ajRenderEntradas(){
       <button class="tbtn" id="ajAbrirEntradas">${t('aj.ent.abrir')}</button></p>`;
 }
 
+/* --------------------------------------------------------------------------
+   RENTABILIDAD POR FUNCIÓN — el detective de costos (finanzas/detective_costos)
+   --------------------------------------------------------------------------
+   El catálogo del cliente registra buena parte del costo del servicio como
+   gasto. El detective lo deduce cuenta por cuenta, y aquí se muestra:
+     · el margen bruto por función y el margen antes de D&A, cada uno con su
+       nombre;
+     · un semáforo de CONFIANZA: qué parte del costo del servicio se clasificó
+       con reglas de confianza alta o confirmada;
+     · lo registrado al lado de lo inferido, para que nadie confunda uno con
+       otro;
+     · en el Grupo, la intercompañía que no empareja, separada por causa;
+     · y "de dónde sale": cuenta → regla → porqué, que suma exactamente el
+       costo publicado.
+   Las bandas del semáforo de confianza: verde desde 90 %, ámbar desde 70 %.
+   Son el criterio documentado en finanzas/CRITERIOS_DETECTIVE.md. */
+const RC_BANDAS = [0.90, 0.70];
+const RC = {abierto: false, reglasConfig: null, pendientes: [], envio: 0, espera: null};
+
+function rcCat(c){
+  switch (c){
+    case 'costo_directo':   return t('rc.cat.cd');
+    case 'gasto_operacion': return t('rc.cat.go');
+    case 'no_recurrente':   return t('rc.cat.nr');
+    case 'dya':             return t('rc.cat.dya');
+    case 'financiero':      return t('rc.cat.fin');
+    case 'otros':           return t('rc.cat.otros');
+    case 'impuestos':       return t('rc.cat.imp');
+    case 'ingreso':         return t('rc.cat.ing');
+    case 'sin_clasificar':  return t('rc.cat.sin');
+    default:                return c || '';
+  }
+}
+function rcConf(c){
+  switch (c){
+    case 'confirmada': return t('rc.conf.confirmada');
+    case 'alta':       return t('rc.conf.alta');
+    case 'media':      return t('rc.conf.media');
+    case 'baja':       return t('rc.conf.baja');
+    default:           return c || '';
+  }
+}
+function rcEstadoConfianza(v){
+  if (v === null || v === undefined || !isFinite(v)) return '';
+  return v >= RC_BANDAS[0] ? 'Verde' : (v >= RC_BANDAS[1] ? 'Amarillo' : 'Rojo');
+}
+function rcCostos(){ return KPIS.costos || {}; }
+
+/* Los meses que cubre la lectura: el mes, o los doce que terminan en él. */
+function rcMeses(c, p, doce){
+  const per = kpPeriodosDe(c);
+  const i = per.indexOf(p);
+  if (i < 0) return [];
+  return doce ? (i >= 11 ? per.slice(i - 11, i + 1) : []) : [p];
+}
+function rcSuma(c, meses, campo){
+  let tot = 0;
+  for (const m of meses){
+    const v = (kpFila(c, m) || {})[campo];
+    if (v === null || v === undefined || !isFinite(v)) return null;
+    tot += v;
+  }
+  return meses.length ? tot : null;
+}
+
+function kpRentPintar(){
+  const {empresa: c, periodo: p, base} = KP;
+  const cont = document.getElementById('kpRent');
+  if (!cont) return;
+  const fila = kpFila(c, p);
+  if (!fila || fila.origen_costo !== 'detective'){
+    cont.innerHTML = `<p class="note" style="padding:16px">${t('rc.sindetective')}</p>`;
+    return;
+  }
+  const doce = base === 'ttm';
+  const meses = rcMeses(c, p, doce);
+  const suma = campo => rcSuma(c, meses, campo);
+  const conf = kpValor(fila, 'confianza_costo', base);
+  const est = rcEstadoConfianza(conf);
+  const tarjetas = [
+    {k: t('rc.mb'), v: kpFmt('margen_bruto', kpValor(fila, 'margen_bruto', base)),
+     n: t('rc.mb.n'), extra: conf === null ? '' :
+       `<span class="rcconf" data-e="${est}">${ajEsc(t('rc.conf.badge', {v: kpFmt('confianza_costo', conf)}))}</span>`},
+    {k: t('rc.mad'), v: kpFmt('margen_antes_dya', kpValor(fila, 'margen_antes_dya', base)),
+     n: t('rc.mad.n')},
+    {k: t('rc.cs'), v: fzMoneda(suma('costo_servicio')), n: t('rc.cs.n')},
+    {k: t('rc.reg'), v: fzMoneda(suma('costo_registrado')), n: t('rc.reg.n')},
+  ];
+  const nr = suma('partidas_no_recurrentes');
+  if (nr && Math.abs(nr) >= 1)
+    tarjetas.push({k: t('rc.nr'), v: fzMoneda(nr), n: t('rc.nr.n')});
+  const sin = suma('costo_sin_clasificar');
+  if (sin && Math.abs(sin) >= 1)
+    tarjetas.push({k: t('rc.sin'), v: fzMoneda(sin), n: t('rc.sin.n')});
+  if (c === KPIS.clave_grupo){
+    tarjetas.push({k: t('rc.icfuera'), v: fzMoneda(suma('ic_fuera_de_cuentas')), n: t('rc.icfuera.n')});
+    tarjetas.push({k: t('rc.icdesfase'), v: fzMoneda(suma('ic_desfase_facturas')), n: t('rc.icdesfase.n')});
+  }
+  const version = rcCostos().version || '—';
+  cont.innerHTML = `
+    <div class="hero" style="margin:14px 18px 0">${tarjetas.map(x =>
+      `<div class="h"><span class="k">${ajEsc(x.k)}</span>
+         <span class="v">${x.v}</span><span class="n">${ajEsc(x.n)}</span>${x.extra || ''}</div>`).join('')}
+    </div>
+    <p class="rcnota">${ajEsc(t('rc.nota', {v: version}))}</p>
+    <div class="rcacc">
+      <button class="tbtn" id="rcVer" aria-expanded="${RC.abierto}">${
+        t(RC.abierto ? 'rc.ocultar' : 'rc.ver')}</button>
+      <button class="tbtn" id="rcReglas">${t('rc.irreglas')}</button>
+    </div>
+    <div class="rcdet" id="rcDet">${RC.abierto ? rcDetalle(c, meses) : ''}</div>`;
+  document.getElementById('rcVer').onclick = () => { RC.abierto = !RC.abierto; kpRentPintar(); };
+  document.getElementById('rcReglas').onclick = () => { ajSeccionActiva = 'reglas'; openAjustes(); };
+}
+
+/* De dónde sale el costo del servicio: cuenta → regla → porqué. La suma de
+   las cuentas en costo tiene que dar el costo publicado; si no, se dice. */
+function rcDetalle(c, meses){
+  if (!meses.length) return `<p class="note">${t('rc.det.sinmeses')}</p>`;
+  const det = rcCostos().detalle || {};
+  const grupo = c === KPIS.clave_grupo;
+  const empresas = grupo ? Object.keys(det) : [c];
+  const filas = [];
+  for (const e of empresas){
+    const d = det[e];
+    if (!d) continue;
+    d.cuentas.forEach((cta, i) => {
+      let m = 0;
+      for (const per of meses) m += ((d.montos[per] || [])[i] || 0);
+      if (Math.abs(m) >= 0.5) filas.push(Object.assign({e, m}, cta));
+    });
+  }
+  filas.sort((a, b) => b.m - a.m);
+  const enCosto = filas.filter(f => f.cat !== 'sin_clasificar');
+  let total = enCosto.reduce((a, f) => a + f.m, 0);
+  let elim = 0;
+  if (grupo){
+    elim = rcSuma(c, meses, 'costo_ic_directo') || 0;
+    total -= elim;
+  }
+  const publicado = rcSuma(c, meses, 'costo_servicio');
+  const cuadra = publicado !== null && Math.abs(publicado - total) < 1;
+  const th = `<tr>${grupo ? `<th>${t('rc.det.empresa')}</th>` : ''}
+    <th>${t('rc.det.cuenta')}</th><th>${t('rc.det.nombre')}</th><th class="num">${t('rc.det.monto')}</th>
+    <th>${t('rc.det.cat')}</th><th>${t('rc.det.conf')}</th><th>${t('rc.det.regla')}</th>
+    <th>${t('rc.det.porque')}</th></tr>`;
+  const tr = f => `<tr class="${f.cat === 'sin_clasificar' ? 'sin' : ''}">
+    ${grupo ? `<td>${ajEsc(f.e)}</td>` : ''}<td>${ajEsc(f.c)}</td><td>${ajEsc(f.n)}</td>
+    <td class="num">${fzMoneda(f.m)}</td>
+    <td>${ajEsc(rcCat(f.cat))}${f.sub === 'operativa' ? ' · ' + ajEsc(t('rc.det.operativa')) : ''}${
+      f.ic ? ' · ' + ajEsc(t('rc.det.ic')) : ''}</td>
+    <td>${ajEsc(rcConf(f.conf))}</td><td>${ajEsc(f.regla || '—')}</td><td>${ajEsc(f.porque)}</td></tr>`;
+  const cols = grupo ? 8 : 7;
+  const pie = `
+    ${grupo ? `<tr><td colspan="${cols - 5}">${t('rc.det.elim')}</td><td class="num">${fzMoneda(-elim)}</td><td colspan="4"></td></tr>` : ''}
+    <tr><td colspan="${cols - 5}">${t('rc.det.total')}</td><td class="num">${fzMoneda(total)}</td>
+      <td colspan="4">${cuadra ? t('rc.det.cuadra') : t('rc.det.nocuadra', {p: fzMoneda(publicado)})}</td></tr>`;
+  return `<table class="ajtabla"><thead>${th}</thead><tbody>${filas.map(tr).join('')}</tbody>
+    <tfoot>${pie}</tfoot></table>`;
+}
+
+/* --- Ajustes: las reglas del detective ------------------------------------
+   Se editan aquí y se guardan en la configuración del cliente, por la misma
+   puerta que la línea de comandos. Los márgenes NO cambian al guardar: el
+   costo por función se calcula con los saldos del ERP, en la siguiente
+   actualización de datos. La sección lo dice, y muestra si lo guardado es más
+   nuevo que lo publicado. */
+function rcReglasVigentes(){
+  return RC.reglasConfig || rcCostos().reglas || [];
+}
+function rcOpciones(lista, actual, etiqueta){
+  return lista.map(v => `<option value="${ajEsc(v)}"${v === actual ? ' selected' : ''}>${
+    ajEsc(etiqueta(v))}</option>`).join('');
+}
+function rcCuandoTexto(c){
+  const partes = [];
+  if (c.empresas) partes.push(t('rc.aj.c.empresas') + ' ' + c.empresas.join(', '));
+  if (c.cuentas) partes.push(t('rc.aj.c.cuentas') + ' ' + c.cuentas.join(', '));
+  if (c.rama) partes.push(t('rc.aj.c.rama') + ' ' + c.rama.join(' / '));
+  if (c.nombre) partes.push(t('rc.aj.c.nombre') + ' ' + c.nombre.join(' / '));
+  if (c.excepto_nombre) partes.push(t('rc.aj.c.excepto') + ' ' + c.excepto_nombre.join(' / '));
+  if (c.es_dya) partes.push(t('rc.aj.c.dya'));
+  return partes.join(' · ');
+}
+function ajRenderReglas(){
+  const co = rcCostos();
+  if (!co.categorias)
+    return `<h4>${t('rc.aj.title')}</h4><div class="ajvacio">${t('rc.aj.vacio')}</div>`;
+  const reglas = rcReglasVigentes();
+  const cambiadas = RC.reglasConfig &&
+    JSON.stringify(RC.reglasConfig) !== JSON.stringify(co.reglas || []);
+  const cats = co.categorias.filter(c => c !== 'sin_clasificar');
+  const confs = co.confianzas || [];
+  const filas = reglas.map(r => `<tr data-id="${ajEsc(r.id)}">
+      <td><b>${ajEsc(r.id)}</b><br><span class="note">${ajEsc(rcCuandoTexto(r.cuando || {}))}</span></td>
+      <td><select data-k="categoria">${rcOpciones(cats, r.categoria, rcCat)}</select></td>
+      <td><select data-k="confianza">${rcOpciones(confs, r.confianza, rcConf)}</select></td>
+      <td><input type="text" data-k="porque" value="${ajEsc(r.porque || '')}"></td>
+      <td><button class="tbtn" data-quitar="1" title="${ajEsc(t('rc.aj.quitar'))}">✕</button></td></tr>`).join('');
+  const emps = (KPIS.empresas || []);
+  const pend = RC.pendientes.length
+    ? `<div class="rcpend">${t('rc.aj.pendientes', {n: RC.pendientes.length})}</div>` : '';
+  const servidor = enHayServidor();
+  return `<h4>${t('rc.aj.title')}</h4><p class="note">${t('rc.aj.desc')}</p>
+    ${cambiadas ? `<div class="fzaviso" style="margin:10px 0">${t('rc.aj.porpublicar')}</div>` : ''}
+    <p class="note">${ajEsc(t('rc.aj.version', {v: co.version || '—'}))}</p>
+    <table class="ajtabla rcreglas"><thead><tr><th>${t('rc.aj.regla')}</th><th>${t('rc.det.cat')}</th>
+      <th>${t('rc.det.conf')}</th><th>${t('rc.det.porque')}</th><th></th></tr></thead>
+      <tbody>${filas}</tbody></table>
+    <h4 style="margin-top:18px">${t('rc.aj.cuenta.t')}</h4><p class="note">${t('rc.aj.cuenta.d')}</p>
+    <table class="ajtabla rcreglas"><tbody><tr>
+      <td><select id="rcNEmp"><option value="">${t('f.todas')}</option>${
+        emps.map(e => `<option value="${ajEsc(e)}">${ajEsc(e)}</option>`).join('')}</select></td>
+      <td><input type="text" id="rcNCta" placeholder="${ajEsc(t('rc.det.cuenta'))}"></td>
+      <td><select id="rcNCat">${rcOpciones(cats, 'costo_directo', rcCat)}</select></td>
+      <td><input type="text" id="rcNPq" placeholder="${ajEsc(t('rc.det.porque'))}"></td>
+      <td><button class="tbtn" id="rcNAgregar">${t('rc.aj.agregar')}</button></td></tr></tbody></table>
+    ${pend}
+    <p style="margin-top:14px"><button class="tbtn" id="rcGuardar"${servidor ? '' : ' disabled'}>${
+      t('rc.aj.guardar')}</button> <span class="note">${servidor ? t('rc.aj.nota') : t('rc.aj.sinservidor')}</span></p>
+    <details style="margin-top:18px"><summary>${t('rc.aj.fabrica')}</summary>
+      <table class="ajtabla"><tbody>${(co.reglas_fabrica || []).map(r => `<tr>
+        <td><b>${ajEsc(r.id)}</b><br><span class="note">${ajEsc(rcCuandoTexto(r.cuando || {}))}</span></td>
+        <td>${ajEsc(rcCat(r.categoria))}</td><td>${ajEsc(rcConf(r.confianza))}</td>
+        <td>${ajEsc(r.porque)}</td></tr>`).join('')}</tbody></table></details>
+    <details style="margin-top:12px"><summary>${t('rc.aj.limitaciones')}</summary>
+      <ul class="note">${(co.limitaciones || []).map(x => `<li>${ajEsc(x)}</li>`).join('')}</ul></details>`;
+}
+function rcAgregarPendiente(cambio){
+  // Un cambio por regla: el último gana, igual que en la hoja de captura.
+  const llave = cambio.op === 'cuenta' ? 'cuenta|' + (cambio.empresa || '') + '|' + cambio.cuenta
+                                       : cambio.op + '|' + cambio.id;
+  RC.pendientes = RC.pendientes.filter(x => x._llave !== llave).concat(
+    [Object.assign({_llave: llave}, cambio)]);
+}
+function ajMontarReglas(cont){
+  cont.querySelectorAll('.rcreglas tr[data-id]').forEach(tr => {
+    const id = tr.dataset.id;
+    tr.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+      const r = rcReglasVigentes().find(x => x.id === id) || {};
+      const previo = RC.pendientes.find(x => x._llave === 'editar|' + id) || {};
+      rcAgregarPendiente(Object.assign({op: 'editar', id,
+        categoria: r.categoria, confianza: r.confianza, porque: r.porque},
+        previo, {op: 'editar', id, [el.dataset.k]: el.value}));
+      ajPintar();
+    });
+    const q = tr.querySelector('[data-quitar]');
+    if (q) q.onclick = () => { rcAgregarPendiente({op: 'quitar', id}); ajPintar(); };
+  });
+  const ag = document.getElementById('rcNAgregar');
+  if (ag) ag.onclick = () => {
+    const cuenta = document.getElementById('rcNCta').value.trim();
+    const porque = document.getElementById('rcNPq').value.trim();
+    if (!cuenta || !porque){ toast(t('rc.aj.faltan')); return; }
+    rcAgregarPendiente({op: 'cuenta', cuenta, porque,
+      empresa: document.getElementById('rcNEmp').value,
+      categoria: document.getElementById('rcNCat').value});
+    ajPintar();
+  };
+  const g = document.getElementById('rcGuardar');
+  if (g) g.onclick = rcGuardar;
+}
+function rcGuardar(){
+  if (!RC.pendientes.length){ toast(t('en.nada')); return; }
+  if (!enHayServidor()){ toast(t('rc.aj.sinservidor')); return; }
+  const b = document.getElementById('rcGuardar');
+  if (b){ b.disabled = true; b.textContent = t('en.guardando'); }
+  RC.envio += 1;
+  Shiny.setInputValue('guardar_reglas_costos', {
+    cambios: RC.pendientes.map(x => { const y = Object.assign({}, x); delete y._llave; return y; }),
+    envio: RC.envio});
+  clearTimeout(RC.espera);
+  RC.espera = setTimeout(() => {
+    const b2 = document.getElementById('rcGuardar');
+    if (b2){ b2.disabled = false; b2.textContent = t('rc.aj.guardar'); }
+    toast(t('en.sinrespuesta'));
+  }, 20000);
+}
+function rcRecibir(r){
+  clearTimeout(RC.espera);
+  if (r && r.reglas) RC.reglasConfig = r.reglas;
+  if (r && r.ok){
+    RC.pendientes = [];
+    toast(t('rc.aj.guardado', {n: r.aplicados || 0}));
+  } else {
+    const motivos = ((r && r.rechazados) || []).map(x => x.motivo).join(' · ');
+    toast(t('rc.aj.rechazado', {m: motivos || (r && r.mensaje) || ''}));
+    // Lo rechazado se queda pendiente para corregirlo; lo aplicado ya no.
+  }
+  if (document.getElementById('ajmodal').dataset.open === '1') ajPintar();
+}
+
 const AJUSTES_SECCIONES = [
   {id:'config',   titulo:'aj.sec.config',   render:ajRenderConfig},
   {id:'entradas', titulo:'aj.sec.entradas', render:ajRenderEntradas},
   {id:'bitacora', titulo:'aj.sec.bitacora', render:ajRenderBitacora},
   {id:'fuentes',  titulo:'aj.sec.fuentes',  render:ajRenderFuentes},
+  {id:'reglas',   titulo:'aj.sec.reglas',   render:ajRenderReglas, alMontar:ajMontarReglas},
 ];
 
 let ajSeccionActiva = AJUSTES_SECCIONES[0].id;
@@ -5406,6 +5807,7 @@ function ajPintar(){
   });
   const sec = AJUSTES_SECCIONES.find(s => s.id === ajSeccionActiva);
   cont.innerHTML = sec ? sec.render() : '';
+  if (sec && sec.alMontar) sec.alMontar(cont);
   // Los controles que una sección deja en su HTML se conectan después de
   // pintar: antes no existen en el documento todavía.
   const abrir = document.getElementById('ajAbrirEntradas');
@@ -6628,6 +7030,7 @@ function kpConstruir(){
   kpHeroPintar();
   kpSemPintar();
   kpGrafica();
+  kpRentPintar();
   kpComparativo();
 }
 
@@ -7203,6 +7606,7 @@ function enAplicarEstado(r){
   // solo viajara en lo publicado, un indicador nuevo del servidor se vería
   // sin su versión de doce meses hasta la siguiente publicación.
   if (r.catalogo) KPIS.catalogo = r.catalogo;
+  if (r.reglas_costos) RC.reglasConfig = r.reglas_costos;
   if (r.bitacora_actos) ENTRADAS.bitacora_actos = r.bitacora_actos;
   if (r.bitacora){ ENTRADAS.bitacora = r.bitacora; enPintarBitacora(); }
   const abierta = PESTANA;
@@ -7454,6 +7858,7 @@ function enRegistrarRespuesta(){
   Shiny.setInputValue('pedir_estado', Date.now());
   // Los modelos ARIMA/SARIMA de la vista de análisis (ver anModPreparar).
   Shiny.addCustomMessageHandler('modelo_resultado', function(r){ anModRecibir(r); });
+  Shiny.addCustomMessageHandler('reglas_guardadas', function(r){ rcRecibir(r); });
   Shiny.addCustomMessageHandler('entradas_guardadas', function(r){
     clearTimeout(EN.espera);
     const b = document.getElementById('enExportar');

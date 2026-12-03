@@ -93,6 +93,16 @@ CAMPOS_DERIVADOS = (
     # permite al tablero resaltarlos: sin este rastro, una cifra sobrescrita se
     # ve idéntica a una calculada y seis meses después nadie sabe cuál era cuál.
     '_manual',
+    # COSTO POR FUNCIÓN (detective_costos). Lo inferido viaja marcado como tal
+    # (`origen_costo`) y junto a lo registrado (`costo_registrado`), para que el
+    # tablero pueda mostrar los dos y nadie confunda uno con otro.
+    'origen_costo', 'costo_registrado', 'costo_antes_dya', 'dya_operativa',
+    'costo_alta', 'costo_ic_directo', 'costo_ic_cuentas', 'costo_sin_clasificar',
+    'partidas_no_recurrentes',
+    # Intercompañía del Grupo que no empareja, separada por causa (solo el
+    # consolidado los trae): ver serie_consolidada.
+    'ic_ventas_facturas', 'ic_compras_facturas', 'ic_eliminado',
+    'ic_fuera_de_cuentas', 'ic_desfase_facturas',
 )
 
 # Campos que son TASAS y no importes. Van con seis decimales porque dos los
@@ -194,12 +204,15 @@ def serie_consolidada(fin, series_empresa):
         }
         for k in suma:
             fila[k] = suma[k] if presente[k] else None
+        fila.update(_costo_funcion_grupo(periodo, fila, c, series_empresa,
+                                         fin.get('interco') or {}))
         # Apertura: el grupo conserva su balance y sus flujos van vacíos, igual
         # que cada empresa (ver mapeo_kpis.fila_financiera).
         if c.get('apertura'):
             fila['es_apertura'] = True
             for k in ('ingresos', 'costo_servicio', 'gastos_operacion',
-                      'gastos_financieros', 'impuestos', 'depreciacion'):
+                      'gastos_financieros', 'impuestos', 'depreciacion',
+                      'costo_antes_dya', 'costo_alta'):
                 fila[k] = None
         for k, elim in (('activo_circulante', c.get('eliminado_activo') or 0.0),
                         ('pasivo_circulante', c.get('eliminado_pasivo') or 0.0)):
@@ -207,6 +220,61 @@ def serie_consolidada(fin, series_empresa):
                 fila[k] -= elim
         salida.append(fila)
     return salida
+
+
+def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
+    """Costo por función del Grupo y la intercompañía no emparejada, por causa.
+
+    El consolidado ya eliminó la intercompañía que EMPAREJA (`eliminado_
+    resultados`, ver consolidacion.consolidar) y la quitó de los gastos. Aquí
+    no se toca ese total: solo se REPARTE entre costo del servicio y gasto,
+    igual que en cada empresa, así que EBIT, EBITDA y utilidad del Grupo no se
+    mueven.
+      · costo del servicio del Grupo = suma de las empresas − la parte
+        intercompañía que las empresas tenían en su costo del servicio (sin
+        pasar de lo que el consolidado eliminó);
+      · gasto = (costo + gasto del consolidado) − costo del servicio.
+    Y la diferencia intercompañía, en bruto y por causa (no se ajusta):
+      · ic_desfase_facturas = ventas IC facturadas − compras IC facturadas
+        (lo que un lado facturó y el otro aún no registra: desfase probable);
+      · ic_fuera_de_cuentas = compras IC facturadas − costo IC en cuentas
+        marcadas IC (el comprador lo registró en otra cuenta: estructural).
+    Si alguna empresa no trae costo por función, el Grupo tampoco: mezclar
+    criterios daría un margen que no es ninguno de los dos.
+    """
+    filas = [s.get(periodo) for s in series_empresa.values()]
+    filas = [f for f in filas if f]
+    if not filas or any(f.get('origen_costo') != 'detective' for f in filas):
+        return {}
+    suma = lambda k: sum(f.get(k) or 0.0 for f in filas)       # noqa: E731
+    eliminado = c.get('eliminado_resultados') or 0.0
+    ic_directo = min(suma('costo_ic_directo'), eliminado)
+    total = (fila.get('costo_servicio') or 0.0) + (fila.get('gastos_operacion') or 0.0)
+    cs = suma('costo_servicio') - ic_directo
+    ventas = sum(((interco.get(e) or {}).get(periodo) or {}).get('ingresos') or 0.0
+                 for e in interco)
+    compras = sum(((interco.get(e) or {}).get(periodo) or {}).get('gastos') or 0.0
+                  for e in interco)
+    return {
+        'origen_costo': 'detective',
+        'costo_registrado': fila.get('costo_servicio'),
+        'costo_servicio': cs,
+        'gastos_operacion': total - cs,
+        'costo_antes_dya': suma('costo_antes_dya') - ic_directo,
+        'dya_operativa': suma('dya_operativa'),
+        # Lo intercompañía del costo del servicio se clasificó con reglas de
+        # confianza alta; al eliminarlo sale también de la parte alta.
+        'costo_alta': max(0.0, suma('costo_alta') - ic_directo),
+        'costo_ic_directo': ic_directo,
+        'costo_ic_cuentas': suma('costo_ic_cuentas'),
+        'costo_sin_clasificar': suma('costo_sin_clasificar'),
+        'partidas_no_recurrentes': suma('partidas_no_recurrentes'),
+        'ic_ventas_facturas': ventas,
+        'ic_compras_facturas': compras,
+        'ic_eliminado': eliminado,
+        'ic_desfase_facturas': ventas - compras,
+        'ic_fuera_de_cuentas': compras - suma('costo_ic_cuentas'),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -512,7 +580,10 @@ PERIODICIDADES = (6, 4, 3, 2, 1)
 # patrimonio de un trimestre es el del último día, no la suma de tres fotos.
 FLUJOS_PERIODO = ('ingresos', 'costo_servicio', 'gastos_operacion',
                   'depreciacion', 'ebit', 'ebitda', 'ebt', 'gastos_financieros',
-                  'impuestos', 'utilidad_neta')
+                  'impuestos', 'utilidad_neta',
+                  # costo por función: sin ellos el trimestre o el año no
+                  # tendrían margen antes de D&A ni confianza del costo
+                  'costo_antes_dya', 'costo_alta')
 SALDOS_PERIODO = ('activo_circulante', 'activo_fijo', 'activos_totales',
                   'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
                   'efectivo', 'inventarios', 'pasivo_circulante',
@@ -649,9 +720,23 @@ def main():
     anio_min = cliente.retencion.anio_minimo()
     empresas = [e for e in fin['empresas']]
 
+    # El costo por función (detective_costos) con las reglas del cliente y las
+    # de sus contrapartes de financiamiento. Sin reglas del cliente se usan
+    # solo las de fábrica: lo que no reconozcan queda en gasto y se cuenta
+    # como "sin clasificar", nunca se adivina.
+    import detective_costos as dc
+    reglas_costos = (dc.validar_reglas(pol.reglas_costos)
+                     + dc.reglas_de_financiadores(
+                         dc.validar_financiadores(pol.contrapartes_financiamiento)))
+    print(f'  costo por función: {len(pol.reglas_costos)} reglas del cliente, '
+          f'versión {dc.version_reglas(reglas_costos)}')
+    aviso_ptu = ('Desde dic-2026 la PTU se presenta como gasto de personal, arriba '
+                 'del EBITDA (antes iba junto con el impuesto a la utilidad). Todo el '
+                 'histórico está recalculado con el mismo criterio.')
+
     crudas, series_idx = {}, {}
     for ini in empresas:
-        filas = mk.serie_financiera(ini, anio_min, cliente.normas)
+        filas = mk.serie_financiera(ini, anio_min, cliente.normas, reglas_costos)
         crudas[ini] = filas
         series_idx[ini] = {f['periodo']: f for f in filas}
         print(f'  {ini}: {len(filas)} periodos')
@@ -676,10 +761,31 @@ def main():
         'holgura_semaforo': conv['holgura_semaforo'],
         'series': {},
         'periodicas': {},     # {entidad: {periodicidad: [periodo, …]}}
-        'avisos': [],
+        'avisos': [aviso_ptu],
     }
     convenciones_pub = dict(pol.convenciones)
     salida['convenciones'] = convenciones_pub
+    # EL "DE DÓNDE SALE" DEL COSTO POR FUNCIÓN: por empresa, las cuentas que
+    # forman el costo del servicio (y las sin clasificar) con su regla, su
+    # confianza y su porqué, y el monto de cada mes. Más las reglas con que se
+    # calculó y su versión, para que el tablero distinga lo publicado de lo que
+    # alguien acaba de editar en la configuración.
+    salida['costos'] = {
+        'version': dc.version_reglas(reglas_costos),
+        'reglas': list(pol.reglas_costos),
+        'contrapartes_financiamiento': list(pol.contrapartes_financiamiento),
+        'reglas_fabrica': [dict(r) for r in dc.REGLAS_FABRICA_VALIDADAS],
+        'categorias': list(dc.CATEGORIAS[:-1]),
+        'confianzas': list(dc.CONFIANZAS),
+        'limitaciones': list(dc.LIMITACIONES),
+        'detalle': {},
+    }
+    for ini in empresas:
+        cuentas_e, saldos_e = mk.cargar_empresa(ini)
+        clasif_e = dc.clasificar_catalogo_resultados(cuentas_e, ini, reglas_costos,
+                                                     cliente.normas)
+        salida['costos']['detalle'][ini] = dc.detalle_costo_servicio(
+            cuentas_e, saldos_e, clasif_e, anio_min)
     interco = fin.get('interco') or {}
     for clave, filas in crudas.items():
         # El consolidado NO lleva ajuste de intercompañía: sus ingresos y gastos

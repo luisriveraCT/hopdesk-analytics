@@ -256,6 +256,13 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
 
     # --- Rentabilidad (márgenes: flujo sobre flujo, no requieren anualizar) ---
     r['margen_bruto'] = _div((ing - f['costo_servicio']) if None not in (ing, f.get('costo_servicio')) else None, ing)
+    # Con el costo por función (detective_costos): el margen ANTES de la
+    # depreciación de los activos de operación, con su propio nombre, y qué
+    # parte del costo del servicio se clasificó con confianza alta. Sin el
+    # detective las llaves no vienen y ambos quedan vacíos, no en cero.
+    r['margen_antes_dya'] = _div((ing - f['costo_antes_dya'])
+                                 if None not in (ing, f.get('costo_antes_dya')) else None, ing)
+    r['confianza_costo'] = _div(f.get('costo_alta'), f.get('costo_servicio'))
     r['margen_ebitda'] = _div(f.get('ebitda'), ing)
     r['margen_ebit'] = _div(f.get('ebit'), ing)
     r['margen_neto'] = _div(f.get('utilidad_neta'), ing)
@@ -454,6 +461,9 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
         # tres de liquidez): un saldo no se acumula.
         ing12, cs12 = ttm.get('ingresos'), ttm.get('costo_servicio')
         r['margen_bruto_ttm'] = _div((ing12 - cs12) if None not in (ing12, cs12) else None, ing12)
+        cad12 = ttm.get('costo_antes_dya')
+        r['margen_antes_dya_ttm'] = _div((ing12 - cad12) if None not in (ing12, cad12) else None, ing12)
+        r['confianza_costo_ttm'] = _div(ttm.get('costo_alta'), cs12)
         r['margen_fcf_ttm'] = _div(ttm.get('fcf'), ing12)
         r['roa_ttm'] = _div(ttm.get('utilidad_neta'), act_ttm)
         # Días: saldo promedio de doce meses contra la base de doce meses, con la
@@ -533,7 +543,7 @@ def calcular_ttm(filas_derivadas, i):
     ventana = filas_derivadas[i - (PERIODOS_POR_ANIO - 1):i + 1]
     flujos = ('ingresos', 'ebitda', 'ebit', 'ebt', 'utilidad_neta', 'nopat',
               'costo_servicio', 'fcf', 'impuestos', 'depreciacion',
-              'gastos_financieros')
+              'gastos_financieros', 'costo_antes_dya', 'costo_alta')
     saldos = ('patrimonio', 'activos_totales', 'capital_invertido',
               'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
               'inventarios')
@@ -650,6 +660,16 @@ CATALOGO_KPIS = {
     # --- Rentabilidad ------------------------------------------------------
     'margen_bruto':      _k('Margen bruto', '%', True, 'rentabilidad',
                             ttm='margen_bruto_ttm', en='Gross margin'),
+    # El margen bruto se presenta por función cuando hay reglas del detective
+    # de costos: incluye la depreciación de los activos de operación. Este otro
+    # es el mismo margen ANTES de esa depreciación, con su propio nombre.
+    'margen_antes_dya':  _k('Margen bruto antes de D&A', '%', True, 'rentabilidad',
+                            ttm='margen_antes_dya_ttm',
+                            en='Gross margin before D&A'),
+    # Qué parte del costo del servicio se clasificó con confianza alta o
+    # confirmada. No es rentabilidad: dice cuánto creerle al margen bruto.
+    'confianza_costo':   _k('Confianza del costo', '%', True, 'rentabilidad',
+                            ttm='confianza_costo_ttm', en='Cost confidence'),
     'margen_ebitda':     _k('Margen EBITDA', '%', True, 'rentabilidad',
                             ttm='margen_ebitda_ttm', destacado=True, en='EBITDA margin'),
     'margen_ebit':       _k('Margen operativo', '%', True, 'rentabilidad',

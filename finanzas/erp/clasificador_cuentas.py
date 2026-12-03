@@ -209,16 +209,26 @@ VOCABULARIO_IMPUESTO_UTILIDAD = [
     'provision de impuestos', 'provisiones de impuestos',
     'impuesto sobre la renta', 'impuestos sobre la renta',
     'impuesto a la utilidad', 'impuestos a la utilidad',
-    'participacion de los trabajadores en las utilidades',
     'income tax', 'income taxes', 'tax provision', 'provision for income taxes',
-    'profit sharing', 'isr', 'ptu', 'ietu',
+    'isr', 'ietu',
 ]
 
-# Lo que dice "impuesto" pero es gasto de operación.
+# Lo que dice "impuesto" —o cuelga de la provisión de impuestos— pero es gasto
+# de operación.
+#
+# LA PTU ESTÁ AQUÍ DESDE DIC-2026. La participación de los trabajadores en las
+# utilidades es una prestación al personal, no un impuesto sobre la utilidad de
+# la empresa: va en gasto de operación, arriba del EBITDA. Antes se presentaba
+# junto con el ISR porque en este catálogo cuelga del mismo rubro ("Provisión
+# de Impuestos"); eso inflaba el EBITDA y la tasa efectiva. Como el estado se
+# recalcula completo en cada corrida, todo el histórico queda con el mismo
+# criterio: no hay periodos con uno y periodos con otro.
 VOCABULARIO_IMPUESTO_OPERATIVO = [
     'impuesto sobre nomina', 'impuestos sobre nomina', 'sobre nomina',
     'predial', 'derechos', 'tenencia', 'iva', 'ieps',
     'payroll tax', 'property tax', 'vat',
+    'ptu', 'participacion de los trabajadores', 'profit sharing',
+    'employee profit sharing',
 ]
 
 

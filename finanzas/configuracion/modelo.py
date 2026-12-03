@@ -314,8 +314,28 @@ class PoliticaFinanciera:
     # (configurar.cambiar_metas) la copia a cada empresa y al Grupo y la vacía:
     # desde ahí no queda una regla escondida que alguien tenga que recordar.
     metas_por_entidad: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    # REGLAS DEL DETECTIVE DE COSTOS: cómo usa ESTE cliente su catálogo para
+    # separar costo directo, gasto de operación, D&A... Lista de objetos JSON
+    # con la forma que documenta `finanzas/detective_costos.py`, que es también
+    # quien las valida a fondo. Aquí solo se exige la forma mínima, para que una
+    # configuración rota se note al cargar y no a media clasificación.
+    #
+    # Vacía = el detective usa solo sus reglas de fábrica, y lo que no
+    # reconozcan sale "sin clasificar" (visible), nunca en un default callado.
+    reglas_costos: List[Dict] = field(default_factory=list)
+    # Quiénes financian a las empresas aunque facturen como proveedores:
+    # [{"id", "nombre": [términos], "rfc": [opcional], "porque"}]. Lo que
+    # facturan no es costo, y una cuenta de resultados con su nombre es
+    # financiera. Misma validación mínima que reglas_costos.
+    contrapartes_financiamiento: List[Dict] = field(default_factory=list)
 
     def __post_init__(self):
+        for campo in ('reglas_costos', 'contrapartes_financiamiento'):
+            v = getattr(self, campo)
+            if not isinstance(v, list) or not all(
+                    isinstance(r, dict) and r.get('id') for r in v):
+                raise ErrorConfiguracion(
+                    f'{campo} debe ser una lista de objetos, cada uno con su "id".')
         for campo in ('supuestos', 'metas'):
             d = getattr(self, campo)
             for k, v in list(d.items()):
