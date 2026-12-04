@@ -46,10 +46,12 @@ garantiza el encabezado» —Caddy borra el que llegue de fuera y pone el suyo�
 la app escucha solo en localhost, para que nadie llegue a ella sin pasar por el
 proxy. Los roles, igual, por usuario:
 
-    ANALITICA_ACCESOS="luis=administrador;contabilidad=lector"
+    ANALITICA_ACCESOS="luis=administrador;contabilidad=operador"
 
-El usuario compartido de Contabilidad es `lector`: ve todo y no escribe nada
-(ni capturas, ni metas, ni reglas).
+El usuario compartido de Contabilidad es `operador`: captura entradas
+manuales (la bitácora firma «contabilidad», no la persona), pero no cambia
+metas ni aprueba reglas, que son solo del administrador. Si algún día solo
+debe ver, se cambia a `lector` en la variable, sin tocar código.
 
 EN TU MÁQUINA
 -------------

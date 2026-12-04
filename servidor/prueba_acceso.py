@@ -308,12 +308,27 @@ def prueba_compartido_no_escribe_en_la_app():
     assert f.reglas == [REGLAS['cambios']] and f.enviados[-1][1]['autor'] == 'luis'
 
 
+def prueba_contabilidad_operador():
+    """La configuración de producción que decidió Luis: Contabilidad captura,
+    pero metas y reglas siguen siendo solo suyas."""
+    env = dict(PROXY, ANALITICA_ACCESOS='luis=administrador;contabilidad=operador')
+    app, f, enviar = _app_con_falsos()
+    cab_c = {'X-HD-Usuario': 'contabilidad'}
+    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, cab_c, enviar, set(), env))
+    assert f.lotes and f.lotes[0][1] == 'contabilidad', 'operador debe poder capturar'
+    asyncio.run(app.atender_guardar_entradas({'metas': LOTE['metas']}, cab_c, enviar, set(), env))
+    asyncio.run(app.atender_guardar_entradas(LOTE, cab_c, enviar, set(), env))   # mixto: nada
+    asyncio.run(app.atender_guardar_reglas(REGLAS, cab_c, enviar, set(), env))
+    assert len(f.lotes) == 1 and not f.metas and not f.reglas, 'operador cambió metas o reglas'
+    assert [d.get('codigo') for _, d in f.enviados[1:]] == ['rol_insuficiente'] * 3
+
+
 def correr() -> bool:
     casos = [prueba_autorizar, prueba_identidad_para_bitacora,
              prueba_rechazo_no_aplica_nada, prueba_lote_mixto_cualquier_negativa_detiene,
              prueba_autorizado_aplica_y_firma,
              prueba_guardian_codigo, prueba_proxy_propio,
-             prueba_compartido_no_escribe_en_la_app]
+             prueba_compartido_no_escribe_en_la_app, prueba_contabilidad_operador]
     fallos = 0
     for p in casos:
         try:
