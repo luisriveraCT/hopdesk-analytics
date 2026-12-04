@@ -462,29 +462,59 @@ def costo_inmaterial_al_cierre(serie):
     de doce meses daba un margen bruto perfectamente normal. Un mes suelto
     también lo hace saltar por un solo asiento tardío.
     Devuelve (inmaterial, periodo en que termina la ventana)."""
+    agg, periodo = _ventana_al_cierre(serie)
+    if agg is None:
+        return False, None
+    return costo_inmaterial(agg), periodo
+
+
+def _ventana_al_cierre(serie):
+    """({costo_servicio, gastos_operacion} sumados en los doce meses que
+    terminan en el último mes cerrado, periodo final), o (None, None)."""
     filas = [f for f in serie if not f.get('es_apertura')]
     cerrados = [i for i, f in enumerate(filas)
                 if not f.get('mes_incompleto') and f.get('costo_servicio') is not None]
     if not cerrados:
-        return False, None
+        return None, None
     fin = cerrados[-1]
     ventana = filas[max(0, fin - 11):fin + 1]
-    agg = {'costo_servicio': _sumar([f.get('costo_servicio') for f in ventana]),
-           'gastos_operacion': _sumar([f.get('gastos_operacion') for f in ventana])}
-    return costo_inmaterial(agg), filas[fin]['periodo']
+    return ({'costo_servicio': _sumar([f.get('costo_servicio') for f in ventana]),
+             'gastos_operacion': _sumar([f.get('gastos_operacion') for f in ventana])},
+            filas[fin]['periodo'])
+
+
+def proporcion_costo_servicio(serie):
+    """Qué parte de lo que la entidad gasta en operar (costo del servicio +
+    gasto de operación) es costo del servicio, en la misma ventana del aviso.
+    None si no hay con qué calcularla."""
+    agg, _ = _ventana_al_cierre(serie)
+    if agg is None or agg['costo_servicio'] is None or agg['gastos_operacion'] is None:
+        return None
+    c, g = abs(agg['costo_servicio']), abs(agg['gastos_operacion'])
+    return c / (c + g) if c + g > 0 else None
 
 
 def aviso_costo_inmaterial(series):
-    """El aviso de arriba de la pantalla, o None si ninguna entidad lo amerita."""
+    """El aviso de arriba de la pantalla, o None si ninguna entidad lo amerita.
+
+    Dice la proporción REAL de cada entidad, sin redondear hacia arriba: el
+    texto anterior decía «casi todo lo que gasta no es costo del servicio», y
+    para una empresa con 47 % de costo del servicio eso exageraba."""
     inmateriales = sorted(c for c, s in series.items()
                           if costo_inmaterial_al_cierre(s)[0])
     if not inmateriales:
         return None
-    return (f'El margen bruto no es interpretable en {", ".join(inmateriales)}: '
-            f'en sus últimos doce meses cerrados, su costo del servicio es menor '
-            f'que sus gastos de operación: casi todo lo que gasta no es costo de '
-            f'prestar el servicio, y su margen bruto no se puede comparar con el '
-            f'de las demás.')
+    partes = []
+    for c in inmateriales:
+        p = proporcion_costo_servicio(series[c])
+        # Truncado, no redondeado: 49.6 % redondeado sería «50 %», y el aviso
+        # existe justo porque la proporción es MENOR a la mitad.
+        partes.append(f'{c} ({int(p * 100)} %)' if p is not None else c)
+    return (f'El margen bruto no es interpretable en {", ".join(partes)}: en sus '
+            f'últimos doce meses cerrados, el costo de prestar el servicio es '
+            f'menos de la mitad de lo que gastan en operar (entre paréntesis, la '
+            f'parte que sí lo es), así que su margen bruto no se puede comparar '
+            f'con el de las demás.')
 
 
 # ---------------------------------------------------------------------------

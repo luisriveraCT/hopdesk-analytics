@@ -286,6 +286,14 @@ def prueba_aviso_margen_al_cierre():
     aviso = ek.aviso_costo_inmaterial({'GRUPO': grupo, 'ADMIN': admin})
     assert aviso and 'ADMIN' in aviso and 'GRUPO' not in aviso, aviso
     assert ek.aviso_costo_inmaterial({'GRUPO': grupo}) is None
+    # El aviso dice la proporción REAL de cada una, truncada (nunca «50 %»
+    # para algo menor a la mitad), y no exagera.
+    mitad = serie([(496, 504, False)] * 12)              # 49.6 % de costo del servicio
+    assert abs(ek.proporcion_costo_servicio(mitad) - 0.496) < 1e-9
+    aviso = ek.aviso_costo_inmaterial({'ADMIN': admin, 'MITAD': mitad, 'GRUPO': grupo})
+    assert 'ADMIN (0 %)' in aviso and 'MITAD (49 %)' in aviso and 'GRUPO' not in aviso, aviso
+    assert 'casi todo' not in aviso and 'menos de la mitad' in aviso
+    assert ek.proporcion_costo_servicio(serie([(0, 300, True)] * 3)) is None
 
 
 def correr() -> bool:
