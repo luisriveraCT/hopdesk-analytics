@@ -732,6 +732,53 @@ def indice_polizas(ses: SesionSAP) -> Dict[str, List[int]]:
     return {k: sorted(v) for k, v in idx.items()}
 
 
+# EL ÍNDICE COMPLETO ES CARO; LO NUEVO ES BARATO. Una empresa grande tiene
+# cientos de miles de pólizas. Pero en SAP una póliza contabilizada no cambia
+# ni se borra: cualquier cambio, aunque sea de un mes de hace años, entra como
+# una póliza NUEVA con número (JdtNum) mayor que todas las anteriores. Así que
+# basta pedir las pólizas con número mayor al último visto. Y para no confiar
+# a ciegas en eso, el total se comprueba contra /$count SIN filtro (el único
+# conteo fiable aquí): tiene que dar lo anterior más lo nuevo. Si no da —algo
+# se borró o se truncó—, o si el índice completo tiene más de una semana, se
+# baja el índice completo.
+DIAS_INDICE_COMPLETO = 7
+
+
+def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None,
+                       dias_completo: int = DIAS_INDICE_COMPLETO) -> Tuple[Dict, str]:
+    """(estado nuevo del índice, cómo se obtuvo).
+
+    estado = {'por_mes': {'AAAA-MM': [JdtNum]}, 'max_jdt', 'total', 'completo_en'}.
+    Cómo: 'completo (primera vez)' | 'completo (semanal)' | 'completo (el conteo
+    no cuadró)' | 'incremental'."""
+    import datetime as _dt
+    hoy_fecha = hoy_fecha or _dt.date.today()
+
+    def completo(motivo):
+        por_mes = indice_polizas(ses)
+        todos = [n for v in por_mes.values() for n in v]
+        return ({'por_mes': por_mes, 'max_jdt': max(todos) if todos else 0,
+                 'total': len(todos), 'completo_en': hoy_fecha.isoformat()},
+                f'completo ({motivo})')
+
+    if not estado or 'por_mes' not in estado:
+        return completo('primera vez')
+    if (hoy_fecha - _dt.date.fromisoformat(estado['completo_en'])).days >= dias_completo:
+        return completo('semanal')
+    nuevas = ses.get_todo('JournalEntries', select=['JdtNum', 'ReferenceDate'],
+                          filtro=f'JdtNum gt {int(estado["max_jdt"])}', orderby='JdtNum')
+    total = ses.contar('JournalEntries')
+    if total is None or total != estado['total'] + len(nuevas):
+        return completo('el conteo no cuadró')
+    por_mes = {k: list(v) for k, v in estado['por_mes'].items()}
+    for p in nuevas:
+        por_mes.setdefault((p.get('ReferenceDate') or '')[:7], []).append(int(p['JdtNum']))
+    por_mes = {k: sorted(v) for k, v in por_mes.items()}
+    maximo = max([estado['max_jdt']] + [int(p['JdtNum']) for p in nuevas])
+    return ({'por_mes': por_mes, 'max_jdt': maximo, 'total': total,
+             'completo_en': estado['completo_en']}, 'incremental')
+
+
 def _cambios_por_cuenta(antes: Dict[str, Dict], despues: Dict[str, Dict]) -> List[List]:
     """[[cuenta, Δdebe, Δhaber]] de las cuentas que cambiaron, la mayor primero."""
     out = []
@@ -811,7 +858,8 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
                            cache_dir: Optional[str] = None,
                            progreso=None, con_apertura: bool = True,
                            meses_siempre: int = 2, informe: Optional[Dict] = None,
-                           hoy: Optional[Tuple[int, int]] = None) -> List[Dict]:
+                           hoy: Optional[Tuple[int, int]] = None,
+                           hoy_fecha=None) -> List[Dict]:
     """Saldos mensuales por cuenta, desde 'desde_anio' hasta hoy.
 
     POR QUÉ SE DERIVAN Y NO SE PIDEN: el Service Layer no expone balanza de
@@ -829,7 +877,10 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
 
     `informe` (opcional) se llena con lo que pasó: meses reusados, bajados y
     por qué, y los que cambiaron en SAP con sus cuentas y montos.
-    `hoy` = (año, mes) solo para pruebas.
+    El índice se actualiza con lo nuevo (ver indice_actualizado); el completo
+    se baja la primera vez, cada semana o si el conteo no cuadra.
+
+    `hoy` = (año, mes) y `hoy_fecha` = fecha, solo para pruebas.
     """
     import json
     from collections import defaultdict
@@ -841,11 +892,18 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
     recientes = set(meses[-meses_siempre:]) if meses_siempre else set()
     inf = informe if informe is not None else {}
     inf.update({'reusados': 0, 'bajados': [], 'cambios': [], 'polizas_futuras': 0,
-                'polizas_indice': 0})
+                'polizas_indice': 0, 'indice': ''})
 
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)
-    indice = indice_polizas(ses)
+    ruta_estado = (os.path.join(cache_dir, f'indice_{ses.iniciales}.json')
+                   if cache_dir else None)
+    estado_previo = None
+    if ruta_estado and os.path.isfile(ruta_estado):
+        with open(ruta_estado, encoding='utf-8') as f:
+            estado_previo = json.load(f)
+    estado, inf['indice'] = indice_actualizado(ses, estado_previo, hoy_fecha)
+    indice = estado['por_mes']
     inf['polizas_indice'] = sum(len(v) for v in indice.values())
     inf['polizas_futuras'] = sum(len(v) for k, v in indice.items()
                                  if k > f'{a_hoy:04d}-{m_hoy:02d}')
@@ -928,6 +986,13 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
                                        previo, previo_idx, False)
             _escribir(ruta_ap, apertura)
             _escribir(ruta_ap_idx, numeros)
+
+    # El estado del índice se guarda AL FINAL: si la corrida se cae a la
+    # mitad, la siguiente vuelve a partir del índice anterior y no se salta
+    # los meses que no alcanzó a bajar.
+    if ruta_estado:
+        with open(ruta_estado, 'w', encoding='utf-8') as f:
+            json.dump(estado, f)
 
     # Saldo acumulado por cuenta a lo largo del tiempo.
     # Se recorre en orden cronológico ESTRICTO y arrastrando el saldo, porque

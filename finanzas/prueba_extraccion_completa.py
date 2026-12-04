@@ -20,6 +20,10 @@ Lo que se prueba, con un SAP falso:
   9. La bitácora de actualizaciones anota QUÉ cuentas cambiaron.
  10. Facturado contra ingresos: la banda de la empresa marca el mes atrasado
      y no confunde un desfase de un mes con un dato que falta.
+ 11. El índice INCREMENTAL: la corrida normal solo pide las pólizas nuevas;
+     el índice completo se baja la primera vez, cada semana y cuando el
+     conteo sin filtro no cuadra (por ejemplo, si algo se borró); y el estado
+     del índice no avanza si la corrida se cae a la mitad.
 
     python finanzas/prueba_extraccion_completa.py
 """
@@ -37,6 +41,7 @@ for _p in (AQUI, os.path.join(AQUI, 'erp'), os.path.join(AQUI, 'configuracion'))
 sys.modules.setdefault('boto3', None)
 sys.stdout.reconfigure(encoding='utf-8')
 
+import datetime as dt                                            # noqa: E402
 import sap_b1                                                    # noqa: E402
 import bitacora_actualizaciones as ba                            # noqa: E402
 
@@ -70,6 +75,12 @@ class SAP:
         self.truncar = {}                 # {'AAAA-MM': veces que se trunca}
         self.saldo_actual = saldo_actual
         self.signo = signo
+        self.indices_completos = 0       # cuántas veces se pidió el índice completo
+        self.incrementales = 0
+
+    def contar(self, endpoint, filtro=None):
+        assert filtro is None, 'el conteo con filtro no es fiable en este servidor'
+        return len(self.polizas)
 
     def get_todo(self, endpoint, select=None, filtro=None, orderby=None, **k):
         if endpoint == 'ChartOfAccounts':
@@ -77,9 +88,15 @@ class SAP:
                 raise RuntimeError('-3000 sin permiso')
             return [{'Code': c, 'CurrentBalance': self.signo * v}
                     for c, v in self.saldo_actual.items()]
-        if filtro is None:                                   # el índice
+        if filtro is None:                                   # el índice completo
+            self.indices_completos += 1
             return [{'JdtNum': p['JdtNum'], 'ReferenceDate': p['ReferenceDate']}
                     for p in sorted(self.polizas, key=lambda x: x['JdtNum'])]
+        if filtro.startswith('JdtNum gt '):                  # el incremental
+            self.incrementales += 1
+            n = int(filtro.split()[-1])
+            return [{'JdtNum': p['JdtNum'], 'ReferenceDate': p['ReferenceDate']}
+                    for p in sorted(self.polizas, key=lambda x: x['JdtNum']) if p['JdtNum'] > n]
         fechas = [x.split("'")[1] for x in filtro.split(' and ')]
         if ' lt ' in filtro:
             sel = [p for p in self.polizas if p['ReferenceDate'] < fechas[0]]
@@ -94,10 +111,13 @@ class SAP:
         return copy.deepcopy(sel)
 
 
-def _correr(sap, cache):
+FECHA = dt.date(2021, 6, 10)
+
+
+def _correr(sap, cache, fecha=FECHA):
     inf = {}
     saldos = sap_b1.extraer_saldos_por_mes(sap, desde_anio=2021, cache_dir=cache,
-                                           informe=inf, hoy=HOY)
+                                           informe=inf, hoy=HOY, hoy_fecha=fecha)
     return saldos, inf
 
 
@@ -248,10 +268,57 @@ def prueba_facturado_contra_ingresos():
     assert vd.fuera_de_banda({'2026-01': (100.0, 96.0)}) == [], 'con poca historia no se juzga'
 
 
+def prueba_indice_incremental():
+    cache = tempfile.mkdtemp()
+    try:
+        sap = SAP(copy.deepcopy(BASE))
+        _, inf = _correr(sap, cache)
+        assert inf['indice'] == 'completo (primera vez)' and sap.indices_completos == 1
+        # La corrida normal: solo lo nuevo, y un cambio en un mes viejo entra
+        # como póliza nueva (número mayor) y se detecta.
+        # número JUSTO siguiente al máximo visto (9): no se puede saltar ni una
+        sap.polizas.append(_p(10, '2021-02-20', [('6100', 5, 0), ('1100', 0, 5)]))
+        sap.bajadas.clear()
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=1))
+        assert inf['indice'] == 'incremental' and sap.indices_completos == 1, inf['indice']
+        assert '2021-02' in sap.bajadas and ['2021-02', 'cambió en SAP'] in inf['bajados']
+        # Algo se BORRÓ (el supuesto se rompió): el conteo no cuadra y se baja
+        # el índice completo, que encuentra el mes que cambió.
+        sap.polizas = [p for p in sap.polizas if p['JdtNum'] != 6]       # la de marzo
+        sap.bajadas.clear()
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=2))
+        assert inf['indice'] == 'completo (el conteo no cuadró)', inf['indice']
+        assert '2021-03' in sap.bajadas and ['2021-03', 'cambió en SAP'] in inf['bajados']
+        # Una corrida incremental en medio NO reinicia la semana: el completo
+        # semanal se cuenta desde el último completo (día 2), no desde el día 5.
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=5))
+        assert inf['indice'] == 'incremental', inf['indice']
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=9))
+        assert inf['indice'] == 'completo (semanal)', inf['indice']
+        # Si la corrida se cae a la mitad, el estado del índice NO avanza: la
+        # siguiente no se salta lo que no se alcanzó a bajar.
+        ruta = os.path.join(cache, 'indice_AA.json')
+        antes = open(ruta, encoding='utf-8').read()
+        sap.polizas.append(_p(13, '2021-01-20', [('6100', 7, 0), ('1100', 0, 7)]))
+        sap.truncar['2021-01'] = 5
+        try:
+            _correr(sap, cache, FECHA + dt.timedelta(days=10))
+            raise AssertionError('debió detenerse')
+        except RuntimeError:
+            pass
+        assert open(ruta, encoding='utf-8').read() == antes, 'el estado avanzó tras una falla'
+        sap.truncar.clear()
+        sap.bajadas.clear()
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=10))
+        assert '2021-01' in sap.bajadas, 'se saltó el mes que no alcanzó a bajar'
+    finally:
+        shutil.rmtree(cache)
+
+
 def correr() -> bool:
     casos = [prueba_corridas_y_mes_viejo, prueba_truncamiento, prueba_apertura_cambia,
              prueba_completitud_saldo_sap, prueba_bitacora_dice_cuentas,
-             prueba_facturado_contra_ingresos]
+             prueba_facturado_contra_ingresos, prueba_indice_incremental]
     fallos = 0
     for p in casos:
         try:
