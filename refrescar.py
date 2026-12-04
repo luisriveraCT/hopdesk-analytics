@@ -102,28 +102,33 @@ def comprobar_modo_del_html(ruta_html):
     comprueba aquí, que es el último punto donde todavía se puede evitar.
     """
     html = open(ruta_html, encoding='utf-8').read()
-    m = re.search(r'const CHUNKS = (\[.*?\]);', html, re.S)
+    # La plantilla lleva dos listas, ventas y compras: `chunks: [...]` en cada
+    # una. (Antes era un solo `const CHUNKS = [...]`, y este candado dejó de
+    # encontrarlo sin que nadie lo notara.)
+    listas = re.findall(r'chunks:\s*(\[.*?\])', html, re.S)
+    m = listas[0] if listas else None
     if not m:
         raise SystemExit(
             'No se encontró el arreglo CHUNKS en index.html. O no está '
             'construido, o la plantilla cambió de forma:\n'
             '    python actualizar.py --solo-tablero')
     try:
-        chunks = json.loads(m.group(1))
+        chunks = [c for lista in listas for c in json.loads(lista)]
     except json.JSONDecodeError as e:
         raise SystemExit(f'El arreglo CHUNKS de index.html no es JSON válido: {e}')
-    locales = [c['archivo'] for c in chunks
-               if not str(c.get('archivo', '')).startswith('http')]
-    if locales:
+    # Lo publicable pide los datos a la app (`datos/…`, ver servidor/datos.py).
+    # `data/…` es el modo local, y una URL directa al bucket ya no sirve: el
+    # bucket es privado.
+    malos = [c['archivo'] for c in chunks
+             if not str(c.get('archivo', '')).startswith('datos/')]
+    if malos:
         raise SystemExit(
-            'ALTO: este index.html está construido en MODO LOCAL.\n'
-            f'  {len(locales)} de {len(chunks)} archivos de datos apuntan a rutas\n'
-            f'  relativas (p. ej. {locales[0]!r}).\n'
-            '  A Connect Cloud solo sube index.html, así que esas rutas no van a\n'
-            '  existir y el tablero saldría en ceros sin avisar.\n'
-            '  Reconstrúyelo apuntando a S3 y vuelve a intentar:\n'
-            '      python dashboard\construir.py --modo s3')
-    print(f'  index.html lee sus {len(chunks)} archivos de datos de S3. Correcto.')
+            'ALTO: este index.html no pide sus datos a la app.\n'
+            f'  {len(malos)} de {len(chunks)} archivos de datos apuntan a otro lado\n'
+            f'  (p. ej. {malos[0]!r}): modo local o la URL del bucket, que es privado.\n'
+            '  El tablero saldría en ceros sin avisar. Reconstrúyelo y vuelve a intentar:\n'
+            '      python dashboard\\construir.py --modo servidor')
+    print(f'  index.html pide sus {len(chunks)} archivos de datos a la app. Correcto.')
 
 
 def redesplegar_html(simular=False):

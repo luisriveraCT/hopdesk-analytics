@@ -763,4 +763,19 @@ _estaticos = ({'/data': os.path.join(RAIZ, 'dashboard', 'data'),
                '/estaticos': os.path.join(RAIZ, 'dashboard', 'estaticos')}
               if TABLERO_LOCAL else None)
 
-app = App(app_ui, server, static_assets=_estaticos)
+class _AppConDatos(App):
+    """La app de siempre, más una ruta: `/datos/{ruta}` entrega los archivos
+    pesados del tablero leyéndolos de S3 con las credenciales de la app (ver
+    datos.py). Así el bucket no tiene que ser público. Va ANTES de las rutas
+    de Shiny para que ninguna de ellas la tape."""
+
+    def init_starlette_app(self):
+        from starlette.routing import Route
+        import datos
+        sa = super().init_starlette_app()
+        sa.router.routes.insert(0, Route('/datos/{ruta:path}', datos.entregar,
+                                         methods=['GET', 'HEAD']))
+        return sa
+
+
+app = _AppConDatos(app_ui, server, static_assets=_estaticos)

@@ -4,38 +4,22 @@ Vive en ...\\Analitica_Financiera\\dashboard\\, normalmente llamado por
 refrescar.py un nivel arriba.
 
 ============================================================================
- ARQUITECTURA DE DATOS: OPCIÓN A (activa) vs OPCIÓN B (diseñada, no activa)
+ DE DÓNDE LEE EL TABLERO SUS DATOS PESADOS
 ============================================================================
-meta.json (chico, ~40 KB) SIEMPRE se incrusta dentro de index.html, en las
-dos opciones — así el primer render es instantáneo sin depender de red.
-Lo que cambia entre A y B es de dónde se leen los chunks pesados
-(data/rows-<año>.json, ~7.5 MB en total), es decir, el arreglo CHUNKS que
-también queda incrustado en el HTML.
+meta.json (chico) SIEMPRE se incrusta dentro de index.html, así el primer
+render es instantáneo. Lo pesado —las facturas por año (rows-<año>.json) y
+los estáticos (fuentes y librerías)— se pide aparte, con rutas RELATIVAS:
 
-OPCIÓN A — activa hoy (MODO_DATOS = 'local'):
-  Los chunks se publican junto con el HTML (como archivos del propio
-  Artifact/deploy) y CHUNKS los referencia con rutas relativas ("data/rows-
-  2024.json"). Cuando se suban a un bucket S3 de lectura pública (sin
-  ListBucket), el único cambio es apuntar esas mismas rutas a la URL
-  pública del bucket (MODO_DATOS = 's3', llenar S3_BASE_URL abajo) — nada
-  más cambia, ni en este script ni en index.html.
+  · 'servidor' (lo que se publica): `datos/rows-2026.json`,
+    `datos/estaticos/…`. Los entrega la propia app (servidor/datos.py), que
+    los lee del prefijo data/ del bucket con SUS credenciales. El bucket no
+    tiene que ser público y el enlace de la app sigue sirviendo igual. Es la
+    misma ruta en Connect Cloud y detrás del proxy de un servidor propio.
+  · 'local' (`actualizar.py --ver`): `data/…` y `estaticos/…`, servidos desde
+    dashboard/ por la app en modo local.
 
-OPCIÓN B — diseñada, NO implementar código real todavía (privacidad real):
-  El bucket se vuelve privado. En vez de una URL pública fija por archivo,
-  cada entrada de CHUNKS necesita una URL PRE-FIRMADA (presigned) con
-  expiración, generada por refrescar.py en el momento de subir cada
-  refresco de datos a S3 (usando boto3
-  `s3_client.generate_presigned_url('get_object', ...)`, con Expiration de
-  unas 2-3 semanas ya que el refresco es semanal). Ese cambio ocurre
-  ÚNICAMENTE en refrescar.py (que pasaría el diccionario de URLs firmadas a
-  este script en vez de que este script arme rutas locales/públicas) — la
-  función construir_html() de abajo seguiría recibiendo simplemente "una
-  URL por archivo", sin saber ni importarle si es relativa, pública o
-  firmada. Por eso NO hay que tocar la firma de construir_html() para
-  activar B más adelante, solo lo que le pasa refrescar.py.
-  Además, en Opción B el contenido en Connect Cloud debe quedar restringido
-  a los usuarios de la organización (se configura en Connect Cloud, no en
-  código).
+Antes el tablero los pedía directo a la URL pública del bucket: cualquiera
+con las URLs bajaba la facturación completa. Esa forma ya no existe.
 ============================================================================
 """
 import os, json, sys
@@ -43,8 +27,11 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-MODO_DATOS = 's3'  # 'local' (solo para pruebas sin bucket) | 's3' (Opción A vía S3, activo)
-S3_BASE_URL = 'https://hopdesk-analytics-dashboard.s3.us-east-1.amazonaws.com/data'
+# 'servidor' (lo publicado): el tablero pide `datos/…` a la propia app, que
+# los lee de S3 con sus credenciales (servidor/datos.py). El bucket ya no
+# tiene que ser público. 'local': `actualizar.py --ver`, lee de dashboard/.
+# La antigua lectura directa del bucket público («Opción A») ya no existe.
+MODO_DATOS = 'servidor'
 
 
 BITACORA_PATH = os.path.join(os.path.dirname(HERE), 'finanzas', 'datos_erp', 'bitacora.jsonl')
@@ -197,9 +184,9 @@ def construir_html(chunk_urls, estaticos, out_path=None, chunk_urls_compra=None)
 def main():
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument('--modo', choices=('local', 's3'), default=MODO_DATOS,
+    ap.add_argument('--modo', choices=('local', 'servidor'), default=MODO_DATOS,
                     help="de dónde lee el tablero los datos pesados. "
-                         "'local' para verlo en esta máquina; 's3' para publicar.")
+                         "'local' para verlo en esta máquina; 'servidor' para publicar.")
     args = ap.parse_args()
 
     idx, idx_compra = leer_indice('venta'), leer_indice('compra')
@@ -207,18 +194,21 @@ def main():
     if args.modo == 'local':
         base, estaticos = 'data', 'estaticos'
     else:
-        base, estaticos = S3_BASE_URL, f'{S3_BASE_URL}/estaticos'
+        # Relativas: la app vive bajo un prefijo distinto en Connect y en un
+        # servidor propio, y una ruta relativa sirve en los dos.
+        base, estaticos = 'datos', 'datos/estaticos'
     chunks = [{'archivo': f'{base}/{c["archivo"]}', 'n': c['n']} for c in idx]
     chunks_compra = [{'archivo': f'{base}/{c["archivo"]}', 'n': c['n']} for c in idx_compra]
     if args.modo != 'local':
-        # Aviso, no error: construir en modo s3 es correcto y necesario para
-        # publicar. Lo que no es correcto es ABRIR ese archivo aquí esperando
-        # ver los datos recién extraídos — los leería del bucket, que tiene la
-        # generación anterior hasta que alguien suba la nueva. El diccionario
+        # Aviso, no error: construir en modo servidor es correcto y necesario
+        # para publicar. Lo que no es correcto es ABRIR ese archivo aquí
+        # esperando ver los datos recién extraídos — la app los lee del
+        # bucket, que tiene la generación anterior hasta que alguien suba la
+        # nueva. El diccionario
         # incrustado sería el nuevo y las filas las viejas: una mezcla que no
         # falla, solo miente.
-        print('AVISO: modo s3 — este index.html lee los datos del bucket, no de')
-        print('       data/. Para ver lo recién extraído en esta máquina usa:')
+        print('AVISO: modo servidor — este index.html pide los datos a la app, que')
+        print('       los lee del bucket. Para ver lo recién extraído en esta máquina usa:')
         print('           python ..\\actualizar.py --ver')
 
     construir_html(chunks, estaticos, chunk_urls_compra=chunks_compra)

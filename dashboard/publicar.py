@@ -192,7 +192,7 @@ def main():
 
     print('\nDatos publicados. El index.html se despliega aparte '
           '(Connect Cloud), con:')
-    print('   python construir.py --modo s3')
+    print('   python construir.py --modo servidor')
 
 
 if __name__ == '__main__':
