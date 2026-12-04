@@ -32,6 +32,25 @@ publicación, fuera del repositorio y del HTML:
 El rol decide los permisos con `repositorio.puede()`, la única función de
 autorización del sistema.
 
+DETRÁS DE UN PROXY PROPIO (servidor en AWS)
+-------------------------------------------
+Sin Connect, la identidad la pone el proxy (Caddy) después de pedir usuario y
+contraseña: un encabezado con el NOMBRE DE USUARIO en texto, que se declara en
+
+    ANALITICA_ENCABEZADO_IDENTIDAD=X-HD-Usuario
+
+Con esa variable SOLO se lee ese encabezado; los de Connect se ignoran (si no,
+un navegador podría mandar uno de Connect inventado). Y valen las mismas dos
+condiciones de siempre: ANALITICA_ACCESO_PRIVADO=1 significa «el proxy
+garantiza el encabezado» —Caddy borra el que llegue de fuera y pone el suyo—, y
+la app escucha solo en localhost, para que nadie llegue a ella sin pasar por el
+proxy. Los roles, igual, por usuario:
+
+    ANALITICA_ACCESOS="luis=administrador;contabilidad=lector"
+
+El usuario compartido de Contabilidad es `lector`: ve todo y no escribe nada
+(ni capturas, ni metas, ni reglas).
+
 EN TU MÁQUINA
 -------------
 Con `ANALITICA_TABLERO_LOCAL=1` (actualizar.py --ver) todo sigue como antes:
@@ -41,6 +60,7 @@ quien está sentado frente a la app es el usuario del sistema operativo.
 import getpass
 import json
 import os
+import re
 from dataclasses import dataclass
 from typing import Dict, Mapping, Optional
 
@@ -49,11 +69,16 @@ import repositorio as repo
 VAR_LOCAL = 'ANALITICA_TABLERO_LOCAL'
 VAR_PRIVADO = 'ANALITICA_ACCESO_PRIVADO'
 VAR_ACCESOS = 'ANALITICA_ACCESOS'
+VAR_ENCABEZADO = 'ANALITICA_ENCABEZADO_IDENTIDAD'
 
-# Solo los encabezados que Connect documenta y pone él mismo. Otros nombres
-# genéricos de proxy (x-forwarded-user y parecidos) los puede mandar cualquier
-# navegador, así que no se aceptan.
+# Por omisión, solo los encabezados que Connect documenta y pone él mismo
+# (JSON con `user`). Otros nombres genéricos de proxy (x-forwarded-user y
+# parecidos) los puede mandar cualquier navegador, así que no se aceptan, salvo
+# que se declare uno en ANALITICA_ENCABEZADO_IDENTIDAD (un proxy propio que lo
+# garantiza; ver arriba).
 ENCABEZADOS_IDENTIDAD = ('shiny-server-credentials', 'rstudio-connect-credentials')
+# Un nombre de usuario de proxy: corto y sin espacios ni caracteres de control.
+_USUARIO_PROXY = re.compile(r'[A-Za-z0-9][A-Za-z0-9._@+-]{0,119}')
 
 PERMISO_ENTRADAS = 'capturar_entradas'
 PERMISO_METAS = 'cambiar_metas'
@@ -82,9 +107,15 @@ def es_privada(entorno: Optional[Mapping[str, str]] = None) -> bool:
     return _env(entorno).get(VAR_PRIVADO, '').strip() == '1'
 
 
-def correo_de(cabeceras: Mapping[str, str]) -> Optional[str]:
-    """El correo que Connect puso en los encabezados, o None."""
+def correo_de(cabeceras: Mapping[str, str],
+              entorno: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """El usuario que el intermediario de confianza puso en los encabezados
+    (el correo de Connect o el usuario del proxy propio), o None."""
     bajas = {str(k).lower(): v for k, v in (cabeceras or {}).items()}
+    propio = _env(entorno).get(VAR_ENCABEZADO, '').strip().lower()
+    if propio:
+        crudo = (bajas.get(propio) or '').strip()
+        return crudo if _USUARIO_PROXY.fullmatch(crudo) else None
     for nombre in ENCABEZADOS_IDENTIDAD:
         crudo = bajas.get(nombre)
         if not crudo:
@@ -118,7 +149,7 @@ def identidad(cabeceras: Mapping[str, str],
         return f'{getpass.getuser()} (local)'
     if not es_privada(entorno):
         return '(sesión sin autenticar)'
-    return correo_de(cabeceras) or '(sesión sin autenticar)'
+    return correo_de(cabeceras, entorno) or '(sesión sin autenticar)'
 
 
 def autorizar(cabeceras: Mapping[str, str], permiso: str,
@@ -135,7 +166,7 @@ def autorizar(cabeceras: Mapping[str, str], permiso: str,
                         'No se guardó: la aplicación está publicada con acceso '
                         'público, así que no puede saber quién eres. Hay que '
                         'compartirla solo con usuarios específicos.', 'publica')
-    correo = correo_de(cabeceras)
+    correo = correo_de(cabeceras, entorno)
     if not correo:
         return Decision(False, '(sesión sin autenticar)', '',
                         'No se guardó: la sesión no trae tu identidad. Vuelve a '

@@ -261,11 +261,59 @@ def prueba_guardian_codigo():
         assert p in repo.PERMISOS and 'servidor/app.py' in repo.PERMISOS[p]
 
 
+PROXY = {'ANALITICA_ACCESO_PRIVADO': '1', 'ANALITICA_ENCABEZADO_IDENTIDAD': 'X-HD-Usuario',
+         'ANALITICA_ACCESOS': 'luis=administrador; contabilidad=lector'}
+
+
+def prueba_proxy_propio():
+    """Detrás de Caddy (servidor propio): el usuario viene en X-HD-Usuario."""
+    A = acceso.autorizar
+    E, M, R = acceso.PERMISO_ENTRADAS, acceso.PERMISO_METAS, acceso.PERMISO_REGLAS
+    for p in (E, M, R):
+        d = A({'X-HD-Usuario': 'luis'}, p, PROXY)
+        assert d.ok and d.usuario == 'luis' and d.rol == 'administrador', d
+    assert A({'x-hd-usuario': 'luis'}, R, PROXY).ok, 'el nombre del encabezado no distingue mayúsculas'
+    # El compartido de Contabilidad es lector: no captura, no cambia metas, no aprueba reglas.
+    for p in (E, M, R):
+        d = A({'X-HD-Usuario': 'contabilidad'}, p, PROXY)
+        assert not d.ok and d.codigo == 'rol_insuficiente' and d.rol == 'lector', (p, d)
+    assert acceso.identidad({'X-HD-Usuario': 'contabilidad'}, PROXY) == 'contabilidad'
+    # Con encabezado propio, los de Connect NO cuentan (un navegador podría inventarlos).
+    env = dict(PROXY, ANALITICA_ACCESOS=PROXY['ANALITICA_ACCESOS'] + f'; {LUIS}=administrador')
+    d = A(cab(LUIS), R, env)
+    assert not d.ok and d.codigo == 'sin_identidad', d
+    # Sin la declaración de que el proxy garantiza el encabezado, nadie escribe.
+    sin_privado = {k: v for k, v in PROXY.items() if k != 'ANALITICA_ACCESO_PRIVADO'}
+    assert A({'X-HD-Usuario': 'luis'}, R, sin_privado).codigo == 'publica'
+    # Valores raros no son un usuario (los espacios de las orillas se recortan,
+    # como en cualquier encabezado HTTP; uno en medio, no).
+    for raro in ('', 'luis admin', 'luis\nadmin', 'a' * 200, '{"user": "luis"}', '../luis'):
+        assert not A({'X-HD-Usuario': raro}, R, PROXY).ok, repr(raro)
+        assert acceso.correo_de({'X-HD-Usuario': raro}, PROXY) is None, repr(raro)
+    assert acceso.correo_de({'X-HD-Usuario': '  luis  '}, PROXY) == 'luis'
+
+
+def prueba_compartido_no_escribe_en_la_app():
+    """Por los manejadores REALES: el usuario compartido no escribe nada."""
+    app, f, enviar = _app_con_falsos()
+    marcas = set()
+    cab_c = {'X-HD-Usuario': 'contabilidad'}
+    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, cab_c, enviar, marcas, PROXY))
+    asyncio.run(app.atender_guardar_entradas({'metas': LOTE['metas']}, cab_c, enviar, marcas, PROXY))
+    asyncio.run(app.atender_guardar_reglas(REGLAS, cab_c, enviar, marcas, PROXY))
+    assert not f.lotes and not f.metas and not f.reglas, 'el compartido escribió'
+    assert all(d.get('sin_permiso') and d.get('codigo') == 'rol_insuficiente' for _, d in f.enviados)
+    # Luis sí, por el mismo proxy.
+    asyncio.run(app.atender_guardar_reglas(REGLAS, {'X-HD-Usuario': 'luis'}, enviar, set(), PROXY))
+    assert f.reglas == [REGLAS['cambios']] and f.enviados[-1][1]['autor'] == 'luis'
+
+
 def correr() -> bool:
     casos = [prueba_autorizar, prueba_identidad_para_bitacora,
              prueba_rechazo_no_aplica_nada, prueba_lote_mixto_cualquier_negativa_detiene,
              prueba_autorizado_aplica_y_firma,
-             prueba_guardian_codigo]
+             prueba_guardian_codigo, prueba_proxy_propio,
+             prueba_compartido_no_escribe_en_la_app]
     fallos = 0
     for p in casos:
         try:
