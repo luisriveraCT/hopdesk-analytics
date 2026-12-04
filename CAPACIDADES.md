@@ -99,6 +99,7 @@ Cómo se escriben las piezas (entre comillas invertidas):
 | Sobrescritura con candado | Reemplazar una cifra calculada exige quitar el candado y escribir el motivo | `enCapturar()` `#enCandado` |
 | A qué empresas | Esta empresa, una selección o todas, con la regla "gana la más específica" | `enAmbitos()` `#enDestino` |
 | Guardar | Guarda en el almacén (S3) al oprimir Guardar cuando la página corre en la aplicación —en Connect o con `actualizar.py --ver`—; si no, produce el archivo para aplicarlo | `enGuardar()` `enExportar()` `servidor/app.py` |
+| Escribir solo con identidad y permiso | Ninguna escritura del servidor (capturas, metas, reglas) procede sin sesión identificada por Connect y sin permiso; lo rechazado queda en el registro y en la bitácora sin aplicarse; en local sigue como antes | `accMensaje()` `t:acc.publica` `servidor/acceso.py` `servidor/prueba_acceso.py` |
 | Lo guardado se ve al recargar | Al abrir, la página pide al servidor entradas, metas, bitácora e indicadores vigentes y se repinta con ellos | `enAplicarEstado()` `enRegistrarRespuesta()` |
 | Metas del semáforo | Fijarlas o quitarlas desde la hoja de captura, con validación, bitácora y escritura que no pisa a otros | `enTablaMetas()` `enCapturarMeta()` `t:en.metas.t` `finanzas/configuracion/configurar.py` |
 | Metas por empresa y del Grupo | Cada empresa y el Grupo con sus propias metas; "Todas" las escribe en cada empresa y gana la última guardada. Cada semáforo se pinta contra la meta de su empresa | `metasDe()` `enMetaEntidades()` `t:en.grupo.soloMetas` |

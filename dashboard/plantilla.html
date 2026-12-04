@@ -2249,6 +2249,10 @@ const I18N = {
     'rc.aj.sinservidor':'Las reglas se guardan solo con la aplicación en línea.',
     'rc.aj.guardado':'{n} cambio(s) guardado(s). Se aplican en la siguiente actualización de datos.',
     'rc.aj.rechazado':'No se guardó todo: {m}',
+    'acc.publica':'No se guardó: la aplicación está publicada con acceso público y no puede saber quién eres. Hay que compartirla solo con usuarios específicos. Tus cambios siguen pendientes.',
+    'acc.sin_identidad':'No se guardó: la sesión no trae tu identidad. Vuelve a entrar con tu cuenta. Tus cambios siguen pendientes.',
+    'acc.sin_rol':'No se guardó: tu cuenta no tiene un rol asignado en esta aplicación. Tus cambios siguen pendientes.',
+    'acc.rol_insuficiente':'No se guardó: tu rol no permite este cambio. Tus cambios siguen pendientes.',
     'rc.aj.fabrica':'Reglas de fábrica (no editables)','rc.aj.limitaciones':'Limitaciones conocidas',
     'aj.bit.title':'Bitácora de actualizaciones',
     'aj.bit.desc':'Cambios detectados en periodos ya extraídos. La contabilidad se corrige hacia atrás; aquí queda registrado qué cambió, cuándo y en qué periodo.',
@@ -2839,6 +2843,10 @@ const I18N = {
     'rc.aj.sinservidor':'Rules can only be saved with the online app.',
     'rc.aj.guardado':'{n} change(s) saved. They apply at the next data refresh.',
     'rc.aj.rechazado':'Not everything was saved: {m}',
+    'acc.publica':'Not saved: the application is published with public access, so it cannot know who you are. It has to be shared with specific users only. Your changes are still pending.',
+    'acc.sin_identidad':'Not saved: the session does not carry your identity. Sign in again with your account. Your changes are still pending.',
+    'acc.sin_rol':'Not saved: your account has no role assigned in this application. Your changes are still pending.',
+    'acc.rol_insuficiente':'Not saved: your role does not allow this change. Your changes are still pending.',
     'rc.aj.fabrica':'Built-in rules (not editable)','rc.aj.limitaciones':'Known limitations',
     'aj.bit.title':'Update log',
     'aj.bit.desc':'Changes detected in periods already extracted. Accounting gets corrected backwards; this records what changed, when, and in which period.',
@@ -6118,10 +6126,25 @@ function rcGuardar(){
     toast(t('en.sinrespuesta'));
   }, 20000);
 }
+/* El servidor no guardó porque la sesión no tiene identidad o permiso
+   (servidor/acceso.py). Se dice en el idioma de la página; lo pendiente se
+   queda pendiente, nadie pierde lo que capturó. */
+function accMensaje(r){
+  switch ((r && r.codigo) || ''){
+    case 'publica':          return t('acc.publica');
+    case 'sin_identidad':    return t('acc.sin_identidad');
+    case 'sin_rol':          return t('acc.sin_rol');
+    case 'rol_insuficiente': return t('acc.rol_insuficiente');
+    default:                 return (r && r.mensaje) || t('acc.sin_identidad');
+  }
+}
+
 function rcRecibir(r){
   clearTimeout(RC.espera);
   if (r && r.reglas) RC.reglasConfig = r.reglas;
-  if (r && r.ok){
+  if (r && r.sin_permiso){
+    toast(accMensaje(r));
+  } else if (r && r.ok){
     RC.pendientes = [];
     toast(t('rc.aj.guardado', {n: r.aplicados || 0}));
   } else {
@@ -8221,6 +8244,7 @@ function enRegistrarRespuesta(){
     // Y los indicadores ya rehechos con los supuestos y las metas nuevas. Sin
     // esto, cambiar una beta no movía nada en pantalla y parecía que el
     // guardado no había servido de nada.
+    if (r.sin_permiso){ toast(accMensaje(r)); return; }
     enAplicarEstado(r);
     if (r.ok){
       // Lo pendiente se limpia SOLO cuando el servidor confirmó. Limpiarlo al

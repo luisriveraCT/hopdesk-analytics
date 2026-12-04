@@ -41,12 +41,17 @@ que una sobrescritura exige motivo— viven en `entradas_manuales.validar()` y s
 llaman desde aquí. Un servidor con su propia copia de las reglas es un servidor
 que un día acepta lo que la línea de comandos rechaza.
 
-QUIÉN FIRMA LA CAPTURA
-----------------------
-El nombre sale de la sesión, no de un campo que alguien llene. En Connect el
-usuario viene autenticado; en local no hay sesión y se marca como tal. Un autor
-que se teclea es un autor que se puede inventar, y la bitácora existe
-precisamente para poder preguntar quién decidió una cifra.
+QUIÉN FIRMA LA CAPTURA, Y QUIÉN PUEDE GUARDAR
+---------------------------------------------
+El nombre sale de la sesión, no de un campo que alguien llene: un autor que se
+teclea es un autor que se puede inventar, y la bitácora existe precisamente
+para poder preguntar quién decidió una cifra.
+
+Y NINGUNA ESCRITURA PROCEDE SIN IDENTIDAD Y SIN PERMISO (ver acceso.py). En
+Connect Cloud la identidad solo llega si la app está compartida en privado; si
+está pública, nadie puede guardar desde la app. Lo intentado queda en el
+registro del servidor y en la bitácora, sin aplicarse. En local (actualizar.py
+--ver) todo sigue como antes.
 ===============================================================================
 """
 import os
@@ -73,6 +78,7 @@ sys.path.insert(0, AQUI)
 from shiny import App, ui, reactive, Session   # noqa: E402
 
 import entradas_manuales as em                 # noqa: E402
+import acceso                                  # noqa: E402
 import bitacora_cambios as bc                  # noqa: E402
 import repositorio as repo                     # noqa: E402
 from modelo import CLAVE_GRUPO                 # noqa: E402
@@ -322,41 +328,18 @@ def recalcular_series(entradas_obj, cliente=None):
     return series, periodicas
 
 
-def _autor_de(session: Session) -> str:
-    """Quién está capturando, según la sesión.
-
-    En Connect el usuario llega autenticado y su nombre viaja en las cabeceras
-    de la petición. En local no hay sesión, y eso se DICE en vez de inventar un
-    nombre: una bitácora que dice "Luis" cuando no sabe quién era es peor que
-    una que dice que no lo sabe.
-    """
-    import getpass
-    # En tu máquina no hay sesión de Connect, pero sí un usuario del sistema
-    # operativo: es quien está sentado frente a la app, y se dice que es local
-    # para que nadie lo confunda con un usuario autenticado.
-    # Solo en modo local: en Connect, getuser() sería la cuenta del contenedor,
-    # y firmar con ella sería inventar un autor.
-    local = (f'{getpass.getuser()} (local)' if TABLERO_LOCAL
-             else '(sesión sin autenticar)')
+def _cabeceras(session) -> dict:
+    """Los encabezados de la petición que abrió la sesión ({} si no hay)."""
     try:
-        cab = dict(session.http_conn.headers)
+        return dict(session.http_conn.headers)
     except Exception:                                        # noqa: BLE001
-        return local
-    for clave in ('rstudio-connect-credentials', 'x-rsc-user',
-                  'x-forwarded-user', 'x-auth-request-user'):
-        crudo = cab.get(clave)
-        if not crudo:
-            continue
-        # Connect manda un JSON con el usuario; otros proxies mandan el nombre
-        # pelado. Se aceptan las dos formas.
-        try:
-            datos = json.loads(crudo)
-            nombre = datos.get('user') or datos.get('username')
-            if nombre:
-                return str(nombre)
-        except (ValueError, AttributeError):
-            return str(crudo)
-    return local
+        return {}
+
+
+def _autor_de(session: Session) -> str:
+    """Quién está capturando, según la sesión (ver acceso.identidad). Nunca
+    inventa un nombre: si no lo sabe, lo dice."""
+    return acceso.identidad(_cabeceras(session))
 
 
 def aplicar_lote(cambios, autor):
@@ -541,9 +524,162 @@ def calcular_modelo(pedido):
     return salida
 
 
+# ---------------------------------------------------------------------------
+# LAS ESCRITURAS DEL TABLERO: primero la puerta, después el almacén
+# ---------------------------------------------------------------------------
+def decidir_entradas(lote, cabeceras, entorno=None):
+    """¿Puede esta sesión guardar este lote? Las capturas exigen
+    capturar_entradas y las metas cambiar_metas; si falta uno, no se guarda
+    nada del lote (nunca la mitad)."""
+    permisos = []
+    if lote.get('cambios'):
+        permisos.append(acceso.PERMISO_ENTRADAS)
+    if lote.get('metas'):
+        permisos.append(acceso.PERMISO_METAS)
+    decision = None
+    for permiso in permisos or [acceso.PERMISO_ENTRADAS]:
+        decision = acceso.autorizar(cabeceras, permiso, entorno)
+        if not decision.ok:
+            return decision
+    return decision
+
+
+# Anotaciones de rechazo en la bitácora, como mucho, por hora y por proceso.
+# El tope por sesión no basta: recargar la página abre una sesión nueva.
+RECHAZOS_POR_HORA = 20
+_rechazos_anotados = []
+
+
+def registrar_rechazo(que, decision, n_cambios, marcas, ahora=None):
+    """Lo intentado y rechazado queda en el registro del servidor siempre, y
+    en la bitácora una vez por sesión y por tipo de escritura, hasta
+    RECHAZOS_POR_HORA por hora: sin los topes, cualquiera con el enlace podría
+    llenar la bitácora a fuerza de clics. Solo se guarda cuántos cambios eran,
+    nunca los valores."""
+    print(f'RECHAZADO {que}: {n_cambios} cambio(s) de {decision.usuario}: '
+          f'{decision.motivo}', file=sys.stderr, flush=True)
+    if que in marcas:
+        return
+    marcas.add(que)
+    ahora = time.time() if ahora is None else ahora
+    _rechazos_anotados[:] = [t for t in _rechazos_anotados if ahora - t < 3600]
+    if len(_rechazos_anotados) >= RECHAZOS_POR_HORA:
+        return
+    _rechazos_anotados.append(ahora)
+    try:
+        almacen = repo.almacen_por_defecto()
+        cliente = repo.cliente_actual(almacen)
+        bc.registrar(almacen, cliente, 'escritura_rechazada', decision.usuario,
+                     {'campo': que, 'n': n_cambios, 'rol': decision.rol,
+                      'motivo': decision.motivo}, origen='tablero')
+    except Exception:                                        # noqa: BLE001
+        print('ERROR al registrar el rechazo:', traceback.format_exc(),
+              file=sys.stderr, flush=True)
+
+
+async def atender_guardar_entradas(lote, cabeceras, enviar, marcas, entorno=None):
+    """Guardar capturas y metas desde la hoja. `enviar(tipo, datos)` contesta
+    a la página."""
+    lote = lote or {}
+    cambios = lote.get('cambios') or []
+    metas = lote.get('metas') or {}
+    decision = decidir_entradas(lote, cabeceras, entorno)
+    if not decision.ok:
+        registrar_rechazo('entradas', decision, len(cambios) + len(metas), marcas)
+        await enviar('entradas_guardadas', {'ok': False, 'mensaje': decision.motivo,
+                                            'codigo': decision.codigo,
+                                            'sin_permiso': True})
+        return
+    autor = decision.usuario
+    # Se registra ANTES de intentar nada. Si el guardado revienta a la
+    # mitad, esta línea es la que dice que la petición sí llegó — la
+    # diferencia entre "el servidor no lo recibió" y "lo recibió y falló"
+    # es media hora de búsqueda en el lugar equivocado.
+    print(f'guardar_entradas: {len(cambios)} cambio(s) y {len(metas)} meta(s) '
+          f'de {autor}', file=sys.stderr, flush=True)
+    try:
+        if not cambios and not metas:
+            await enviar('entradas_guardadas',
+                         {'ok': False, 'mensaje': 'El lote no traía ningún cambio.'})
+            return
+        aplicados, rechazados = [], []
+        if cambios:
+            aplicados, rechazados, _ = aplicar_lote(cambios, autor)
+        if metas:
+            a_m, r_m = aplicar_metas(metas, autor)
+            aplicados += a_m
+            rechazados += r_m
+        print(f'  aplicados {len(aplicados)}, rechazados {len(rechazados)}',
+              file=sys.stderr, flush=True)
+        # El estado COMPLETO tras guardar, no solo "salió bien" —entradas,
+        # metas e indicadores rehechos—, para que la página se repinte con
+        # la verdad y no con lo que traía desde que se construyó. Solo se
+        # recalcula si de verdad se guardó algo: tras un lote rechazado
+        # entero sería medio segundo para devolver lo mismo.
+        estado = estado_actual() if aplicados else {}
+        await enviar('entradas_guardadas', dict(estado, **{
+            'ok': not rechazados,
+            'aplicados': len(aplicados),
+            'rechazados': rechazados,
+            'autor': autor,
+        }))
+    except Exception as e:                                   # noqa: BLE001
+        # El error se registra COMPLETO del lado del servidor y se le manda
+        # al navegador uno corto. Un rastro de pila en la pantalla no le
+        # dice nada a quien captura, y sí le dice de más a cualquiera que
+        # abra la página.
+        print('ERROR al guardar:', traceback.format_exc(),
+              file=sys.stderr, flush=True)
+        await enviar('entradas_guardadas', {
+            'ok': False,
+            'mensaje': f'No se pudo guardar ({type(e).__name__}). '
+                       f'El detalle quedó en el registro del servidor.'})
+
+
+async def atender_guardar_reglas(lote, cabeceras, enviar, marcas, entorno=None):
+    """Guardar reglas del detective de costos (exige aprobar_reglas)."""
+    lote = lote or {}
+    cambios = lote.get('cambios') or []
+    decision = acceso.autorizar(cabeceras, acceso.PERMISO_REGLAS, entorno)
+    if not decision.ok:
+        registrar_rechazo('reglas', decision, len(cambios), marcas)
+        await enviar('reglas_guardadas', {'ok': False, 'mensaje': decision.motivo,
+                                            'codigo': decision.codigo,
+                                          'sin_permiso': True})
+        return
+    autor = decision.usuario
+    print(f'guardar_reglas_costos: {len(cambios)} cambio(s) de {autor}',
+          file=sys.stderr, flush=True)
+    try:
+        if not cambios:
+            await enviar('reglas_guardadas',
+                         {'ok': False, 'mensaje': 'El lote no traía cambios.'})
+            return
+        import configurar as cfg
+        almacen = repo.almacen_por_defecto()
+        cliente = repo.cliente_actual(almacen)
+        aplicados, rechazados, reglas = cfg.cambiar_reglas_costos(
+            almacen, cliente.id, cambios)
+        for acto, rid, de, a in aplicados:
+            bc.registrar(almacen, cliente, 'regla_costo', autor,
+                         {'campo': rid, 'tipo': acto, 'de': de, 'a': a},
+                         origen='tablero')
+        await enviar('reglas_guardadas', {
+            'ok': not rechazados, 'aplicados': len(aplicados),
+            'rechazados': rechazados, 'reglas': reglas, 'autor': autor})
+    except Exception as e:                                   # noqa: BLE001
+        print('ERROR al guardar reglas:', traceback.format_exc(),
+              file=sys.stderr, flush=True)
+        await enviar('reglas_guardadas', {
+            'ok': False,
+            'mensaje': f'No se pudo guardar ({type(e).__name__}). '
+                       f'El detalle quedó en el registro del servidor.'})
+
+
 def server(input, output, session):        # noqa: A002
     ultimo_modelo = {'id': None}
     tareas = set()
+    marcas = set()        # rechazos ya anotados en la bitácora en esta sesión
 
     @reactive.effect
     @reactive.event(input.pedir_modelo)
@@ -605,54 +741,8 @@ def server(input, output, session):        # noqa: A002
     @reactive.effect
     @reactive.event(input.guardar_entradas)
     async def _guardar():
-        lote = input.guardar_entradas() or {}
-        autor = _autor_de(session)
-        cambios = lote.get('cambios') or []
-        metas = lote.get('metas') or {}
-        # Se registra ANTES de intentar nada. Si el guardado revienta a la
-        # mitad, esta línea es la que dice que la petición sí llegó — la
-        # diferencia entre "el servidor no lo recibió" y "lo recibió y falló"
-        # es media hora de búsqueda en el lugar equivocado.
-        print(f'guardar_entradas: {len(cambios)} cambio(s) y {len(metas)} meta(s) '
-              f'de {autor}', file=sys.stderr, flush=True)
-        try:
-            if not cambios and not metas:
-                await session.send_custom_message(
-                    'entradas_guardadas',
-                    {'ok': False, 'mensaje': 'El lote no traía ningún cambio.'})
-                return
-            aplicados, rechazados, ent = [], [], None
-            if cambios:
-                aplicados, rechazados, _ = aplicar_lote(cambios, autor)
-            if metas:
-                a_m, r_m = aplicar_metas(metas, autor)
-                aplicados += a_m
-                rechazados += r_m
-            print(f'  aplicados {len(aplicados)}, rechazados {len(rechazados)}',
-                  file=sys.stderr, flush=True)
-            # El estado COMPLETO tras guardar, no solo "salió bien" —entradas,
-            # metas e indicadores rehechos—, para que la página se repinte con
-            # la verdad y no con lo que traía desde que se construyó. Solo se
-            # recalcula si de verdad se guardó algo: tras un lote rechazado
-            # entero sería medio segundo para devolver lo mismo.
-            estado = estado_actual() if aplicados else {}
-            await session.send_custom_message('entradas_guardadas', dict(estado, **{
-                'ok': not rechazados,
-                'aplicados': len(aplicados),
-                'rechazados': rechazados,
-                'autor': autor,
-            }))
-        except Exception as e:                               # noqa: BLE001
-            # El error se registra COMPLETO del lado del servidor y se le manda
-            # al navegador uno corto. Un rastro de pila en la pantalla no le
-            # dice nada a quien captura, y sí le dice de más a cualquiera que
-            # abra la página.
-            print('ERROR al guardar:', traceback.format_exc(),
-                  file=sys.stderr, flush=True)
-            await session.send_custom_message('entradas_guardadas', {
-                'ok': False,
-                'mensaje': f'No se pudo guardar ({type(e).__name__}). '
-                           f'El detalle quedó en el registro del servidor.'})
+        await atender_guardar_entradas(input.guardar_entradas(), _cabeceras(session),
+                                       session.send_custom_message, marcas)
 
     # REGLAS DEL DETECTIVE DE COSTOS. Misma puerta que la línea de comandos
     # (configurar.cambiar_reglas_costos), misma bitácora, mismo número de envío
@@ -663,36 +753,8 @@ def server(input, output, session):        # noqa: A002
     @reactive.effect
     @reactive.event(input.guardar_reglas_costos)
     async def _guardar_reglas():
-        lote = input.guardar_reglas_costos() or {}
-        autor = _autor_de(session)
-        cambios = lote.get('cambios') or []
-        print(f'guardar_reglas_costos: {len(cambios)} cambio(s) de {autor}',
-              file=sys.stderr, flush=True)
-        try:
-            if not cambios:
-                await session.send_custom_message(
-                    'reglas_guardadas', {'ok': False, 'mensaje': 'El lote no traía cambios.'})
-                return
-            import configurar as cfg
-            almacen = repo.almacen_por_defecto()
-            cliente = repo.cliente_actual(almacen)
-            aplicados, rechazados, reglas = cfg.cambiar_reglas_costos(
-                almacen, cliente.id, cambios)
-            for acto, rid, de, a in aplicados:
-                bc.registrar(almacen, cliente, 'regla_costo', autor,
-                             {'campo': rid, 'tipo': acto, 'de': de, 'a': a},
-                             origen='tablero')
-            await session.send_custom_message('reglas_guardadas', {
-                'ok': not rechazados, 'aplicados': len(aplicados),
-                'rechazados': rechazados, 'reglas': reglas, 'autor': autor})
-        except Exception as e:                               # noqa: BLE001
-            print('ERROR al guardar reglas:', traceback.format_exc(),
-                  file=sys.stderr, flush=True)
-            await session.send_custom_message('reglas_guardadas', {
-                'ok': False,
-                'mensaje': f'No se pudo guardar ({type(e).__name__}). '
-                           f'El detalle quedó en el registro del servidor.'})
-
+        await atender_guardar_reglas(input.guardar_reglas_costos(), _cabeceras(session),
+                                     session.send_custom_message, marcas)
 
 # En modo local la página pide sus datos y librerías con rutas relativas
 # (data/…, estaticos/…): se sirven desde dashboard/. Publicada, los pide al

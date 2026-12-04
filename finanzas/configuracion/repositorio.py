@@ -47,13 +47,20 @@ PERMISOS: Dict[str, str] = {
     'configurar_erp':   'configurar.py — alta y edición de conexiones y credenciales',
     'ver_configuracion': 'panel de Ajustes del tablero — muestra la configuración vigente',
     'extraer_datos':    'erp/extraer_estados_financieros.py — dispara la extracción',
+    # Las escrituras del tablero: las verifica servidor/acceso.autorizar(),
+    # que llaman servidor/app.py (atender_guardar_entradas y
+    # atender_guardar_reglas) antes de tocar el almacén.
+    'capturar_entradas': 'servidor/app.py — guardar capturas manuales desde la hoja',
+    'cambiar_metas':     'servidor/app.py — guardar metas del semáforo',
+    'aprobar_reglas':    'servidor/app.py — guardar reglas del detective de costos',
 }
 
 # Roles, de menor a mayor. Un rol incluye lo de los anteriores.
 ROLES: Dict[str, List[str]] = {
     'lector':        ['ver_configuracion'],
-    'operador':      ['ver_configuracion', 'extraer_datos'],
-    'administrador': ['ver_configuracion', 'extraer_datos', 'configurar_erp'],
+    'operador':      ['ver_configuracion', 'extraer_datos', 'capturar_entradas'],
+    'administrador': ['ver_configuracion', 'extraer_datos', 'configurar_erp',
+                      'capturar_entradas', 'cambiar_metas', 'aprobar_reglas'],
 }
 
 
