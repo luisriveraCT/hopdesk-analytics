@@ -666,6 +666,123 @@ def pruebas_sobre_facturas():
                   ', '.join(f"folio {d['folio']}" for d in locales[:5]))
 
 
+def fuera_de_banda(serie, tolerancia_minima=0.03, factor=4.0, piso=0.05):
+    """Meses cuya razón contable/facturado se sale de la banda de la propia
+    empresa. `serie` = {periodo: (facturado, contable)}.
+
+    La banda no es fija: cada empresa tiene su diferencia de siempre entre lo
+    que factura y lo que reconoce como ingreso (notas, provisiones, ingresos
+    sin factura), y alarmar por ella sería ruido. Se toma la MEDIANA de la
+    razón y su desviación absoluta mediana —las dos resisten a los meses
+    raros—, y se marca lo que se aleje más de max(3 puntos, 4 × desviación).
+    Los meses con facturación menor al 5 % de la mediana no se juzgan: ahí la
+    razón no significa nada.
+    Devuelve [(periodo, razón, mediana, tolerancia)]."""
+    import statistics
+    fact = [f for f, _ in serie.values() if f and f > 0]
+    if len(fact) < 4:
+        return []
+    med_fact = statistics.median(fact)
+    razones = {p: c / f for p, (f, c) in serie.items() if f and f >= piso * med_fact}
+    if len(razones) < 4:
+        return []
+    med = statistics.median(razones.values())
+    mad = statistics.median(abs(r - med) for r in razones.values())
+    tol = max(tolerancia_minima, factor * mad)
+    return [(p, r, med, tol) for p, r in sorted(razones.items()) if abs(r - med) > tol]
+
+
+def separar_desfases(serie, fuera):
+    """(fallas, desfases): dos meses SEGUIDOS que se desvían en sentido
+    contrario y que juntos quedan cerca de lo habitual (dentro de MEDIA banda)
+    son una factura de un mes reconocida en el siguiente, no un dato que
+    falta. Se informan aparte. Con media banda y no la banda entera, un mes
+    que de verdad se quedó atrás no se esconde detrás de un vecino que lo
+    compensa a medias (pasó con octubre de 2026: 75 % y 106 %)."""
+    por_p = {p: (r, med, tol) for p, r, med, tol in fuera}
+    orden = sorted(serie)
+    desfase = set()
+    for i in range(len(orden) - 1):
+        p, q = orden[i], orden[i + 1]
+        if p in por_p and q in por_p:
+            # No hace falta pedir que se desvíen en sentido contrario: si los
+            # dos se salen de la banda hacia el mismo lado, juntos también.
+            _, med, tol = por_p[p]
+            f = serie[p][0] + serie[q][0]
+            c = serie[p][1] + serie[q][1]
+            if f and abs(c / f - med) <= tol / 2:
+                desfase |= {p, q}
+    return ([x for x in fuera if x[0] not in desfase],
+            [x for x in fuera if x[0] in desfase])
+
+
+def pruebas_de_completitud():
+    """Lo que ningún cuadre interno puede ver: que falten pólizas.
+
+    1. El saldo de hoy de cada cuenta de activo y pasivo según SAP contra el
+       nuestro (lo deja la extracción en extraccion_<EMP>.json).
+    2. Lo facturado contra los ingresos contables, mes por mes, con la banda
+       de la propia empresa: un mes cuya contabilidad se quedó atrás (pólizas
+       que no se bajaron) se sale de ella. Así se habría visto la caché vieja
+       de septiembre y octubre de 2026.
+    """
+    import repositorio as repo
+    import datetime as dt
+    cliente = repo.cliente_actual(repo.almacen_por_defecto())
+    inis = [e.iniciales for e in cliente.empresas_conectadas()]
+    datos = os.path.join(AQUI, 'datos_erp')
+
+    seccion('Completitud — saldo de hoy según SAP contra el nuestro')
+    for ini in inis:
+        ruta = os.path.join(datos, f'extraccion_{ini}.json')
+        if not os.path.exists(ruta):
+            print(f'  aviso: {ini} sin informe de la extracción (corre la extracción)')
+            continue
+        with open(ruta, encoding='utf-8') as fh:
+            inf = json.load(fh)
+        if not inf.get('disponible'):
+            print(f'  aviso: {ini}: el saldo de SAP no estuvo disponible ({inf.get("error", "")})')
+            continue
+        dif = inf.get('difieren') or []
+        futuras = inf.get('polizas_futuras') or 0
+        check(f'{ini}: {inf.get("cuentas_revisadas", 0)} cuentas de activo y pasivo '
+              f'coinciden con el saldo de SAP', not dif,
+              f'{len(dif)} no coinciden, p. ej. ' + ', '.join(
+                  f'{c} (nuestro {n:,.2f} · SAP {v:,.2f})' for c, n, v in dif[:3])
+              + (f' · hay {futuras} póliza(s) con fecha futura' if futuras else ''))
+
+    seccion('Completitud — facturado contra ingresos contables')
+    hoy = dt.date.today()
+    actual = f'{hoy.year:04d}-{hoy.month:02d}'
+    desde = f'{hoy.year - 2:04d}-{hoy.month:02d}'
+    import extraer_facturacion as ef
+    for ini in inis:
+        cuentas, saldos = mk.cargar_empresa(ini)
+        facturado = {}
+        for d in ef.cargar(ini, 'venta'):
+            if d.get('clase_documento') == 'normal' and d.get('anio'):
+                p = f'{d["anio"]:04d}-{d["mes"]:02d}'
+                facturado[p] = facturado.get(p, 0.0) + (d.get('subtotal') or 0.0)
+        serie = {}
+        for p in sorted(facturado):
+            if not (desde <= p < actual):        # el mes en curso todavía se llena
+                continue
+            a, m = map(int, p.split('-'))
+            serie[p] = (facturado[p], av.estado_resultados(saldos, cuentas, a, m)['ingresos'])
+        fuera, desfases = separar_desfases(serie, fuera_de_banda(serie))
+        if desfases:
+            print(f'  {ini}: desfase de un mes entre factura e ingreso (no es falla): '
+                  + ', '.join(f'{p} {r:.0%}' for p, r, _, _ in desfases))
+        for p, r, med, tol in fuera:
+            _para_contabilidad.append({
+                'estado': 'NUEVA', 'comprobacion': 'facturado_contra_ingresos',
+                'entidad': ini, 'referencia': p,
+                'detalle': f'contable/facturado {r:.1%}; lo habitual {med:.1%} ± {tol:.1%}',
+                'motivo': '', 'alta': ''})
+        check(f'{ini}: lo contable sigue a lo facturado ({len(serie)} meses)', not fuera,
+              ', '.join(f'{p} {r:.0%} (habitual {med:.0%})' for p, r, med, _ in fuera[:6]))
+
+
 # ===========================================================================
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
@@ -676,6 +793,10 @@ if __name__ == '__main__':
         faltan.append(e.filename)
     try:
         pruebas_sobre_facturas()
+    except FileNotFoundError as e:
+        faltan.append(e.filename)
+    try:
+        pruebas_de_completitud()
     except FileNotFoundError as e:
         faltan.append(e.filename)
     try:
