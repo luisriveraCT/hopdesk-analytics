@@ -2155,6 +2155,7 @@ const I18N = {
     'kp.sindatos':'Todavía no hay indicadores calculados. Genéralos con: python dashboard/exportar_kpis.py',
     'kp.sinmeta':'Sin meta configurada',
     'kp.meta.mayor':'Meta: {v} o más','kp.meta.menor':'Meta: {v} o menos',
+    'kp.titular.mes':'a {m}; {p} incompleto',
     'kp.aviso.incompleto':'Este mes todavía no cierra: le falta el asiento de depreciación, así que el EBITDA y el margen salen más altos de lo que van a quedar.',
     'kp.aviso.sinttm':'No hay doce meses de historia antes de este corte, así que los indicadores de doce meses salen vacíos. No se calculan con los meses que haya: un acumulado de siete meses se lee igual que uno de doce y no habría forma de notar la diferencia.',
     'kp.aviso.sinmetas':'No hay metas configuradas, así que no se pinta semáforo. Se capturan con: python finanzas/configuracion/configurar.py --politica metas.roe=0.18',
@@ -2773,6 +2774,7 @@ const I18N = {
     'kp.sindatos':'No metrics have been computed yet. Generate them with: python dashboard/exportar_kpis.py',
     'kp.sinmeta':'No target set',
     'kp.meta.mayor':'Target: {v} or more','kp.meta.menor':'Target: {v} or less',
+    'kp.titular.mes':'as of {m}; {p} incomplete',
     'kp.aviso.incompleto':'This month has not closed yet: the depreciation entry is missing, so EBITDA and margin come out higher than they will end up.',
     'kp.aviso.sinttm':'There are not twelve months of history before this period, so twelve-month metrics come out empty. They are not computed from whatever months exist: a seven-month total reads exactly like a twelve-month one and there would be no way to tell.',
     'kp.aviso.sinmetas':'No targets are configured, so no status is shown. Set them with: python finanzas/configuracion/configurar.py --politica metas.roe=0.18',
@@ -7245,6 +7247,19 @@ function kpPintarAvisos(idCont, avisos){
     avisos.map(a => `<div class="fzaviso">${ajEsc(a)}</div>`).join('');
 }
 
+/* Los titulares de BALANCE (deuda neta / EBITDA, ROIC) se toman del último
+   mes COMPLETO: en un mes a medio registrar la caja y la deuda están en cifras
+   que no van a quedar (nov-2026: un banco de NCS en −35.65 M porque la
+   cobranza aún no se registraba, y el Grupo con efectivo negativo). Las
+   cifras de flujo del mes siguen siendo las del mes elegido, con su aviso. */
+function kpMesCompleto(c, p){
+  const s = kpSerie(c);
+  const i = s.findIndex(f => f.periodo === p);
+  for (let j = i; j >= 0; j--)
+    if (!s[j].mes_incompleto && !s[j].es_apertura) return s[j];
+  return null;
+}
+
 /* --- Dirección: las cinco cifras ---------------------------------------- */
 function kpHeroPintar(){
   const {empresa: c, periodo: p, base} = KP;
@@ -7256,15 +7271,17 @@ function kpHeroPintar(){
   const ing = doce ? kpTTM(c, p, 'ingresos') : fila.ingresos;
   const neta = doce ? kpTTM(c, p, 'utilidad_neta') : fila.utilidad_neta;
   const ebitda = doce ? kpTTM(c, p, 'ebitda') : fila.ebitda;
+  const filaBal = fila.mes_incompleto ? (kpMesCompleto(c, p) || fila) : fila;
+  const mesBal = filaBal === fila ? '' : ' · ' + t('kp.titular.mes', {m: filaBal.periodo, p});
   const tarjetas = [
     {k: t('fz.ingresos'), v: fzMoneda(ing), n: nota},
     {k: t('kp.ebitda'), v: fzMoneda(ebitda),
      n: kpFmt('margen_ebitda', kpValor(fila, 'margen_ebitda', base)) + ' ' + t('kp.deingresos')},
     {k: t('fz.neta'), v: fzMoneda(neta), n: nota},
-    {k: t('kp.spread'), v: kpFmt('spread_roic_wacc', kpValor(fila, 'spread_roic_wacc', base)),
-     n: t('kp.spread.n')},
-    {k: t('kp.apalanc'), v: kpFmt('deuda_neta_ebitda', kpValor(fila, 'deuda_neta_ebitda', base)),
-     n: t('kp.apalanc.n')},
+    {k: t('kp.spread'), v: kpFmt('spread_roic_wacc', kpValor(filaBal, 'spread_roic_wacc', base)),
+     n: t('kp.spread.n') + mesBal},
+    {k: t('kp.apalanc'), v: kpFmt('deuda_neta_ebitda', kpValor(filaBal, 'deuda_neta_ebitda', base)),
+     n: t('kp.apalanc.n') + mesBal},
   ];
   cont.innerHTML = tarjetas.map(x =>
     `<div class="h"><span class="k">${ajEsc(x.k)}</span>

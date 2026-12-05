@@ -325,10 +325,63 @@ def prueba_paso_9_y_indicador():
     assert rz.razones(rz.derivar_estado(dict(fila), {}), None, None)['flujo_operacion'] is None
 
 
+ARNES_TITULAR = r"""
+const KP = {empresa: 'G', periodo: '2030-11', base: 'mes'};
+const KPIS = {series: {G: [
+  {periodo: '2030-09', ingresos: 9, ebitda: 3, utilidad_neta: 1, r: {deuda_neta_ebitda: 1.5, spread_roic_wacc: 0.01}},
+  {periodo: '2030-10', ingresos: 10, ebitda: 4, utilidad_neta: 2, r: {deuda_neta_ebitda: 2.25, spread_roic_wacc: 0.02}},
+  {periodo: '2030-11', ingresos: 11, ebitda: 5, utilidad_neta: 3, mes_incompleto: true,
+   r: {deuda_neta_ebitda: 3.03, spread_roic_wacc: 0.09}}]}};
+const kpSerie = c => KPIS.series[c] || [];
+const kpFila = (c, p) => kpSerie(c).find(f => f.periodo === p) || null;
+const kpTTM = () => null;
+const kpValor = (f, k) => (f.r || {})[k];
+const kpFmt = (k, v) => k + '=' + v;
+const fzMoneda = v => 'M' + v;
+const ajEsc = s => String(s);
+const t = (k, v) => k + (v ? JSON.stringify(v) : '');
+const NODOS = {};
+const document = {getElementById: id => NODOS[id] || (NODOS[id] = {innerHTML: ''})};
+__JS__
+kpHeroPintar();
+const incompleto = NODOS.kpHero.innerHTML;
+KP.periodo = '2030-10';
+kpHeroPintar();
+console.log(JSON.stringify({incompleto, completo: NODOS.kpHero.innerHTML}));
+"""
+
+
+def prueba_titular_mes_completo():
+    """La tarjeta de Dirección: con el mes más reciente incompleto, los
+    titulares de balance salen del último mes completo y lo dicen; los de
+    flujo siguen siendo los del mes elegido."""
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    assert node, 'hace falta node para probar el JavaScript de la tarjeta'
+    s = open(os.path.join(os.path.dirname(AQUI), 'dashboard', 'plantilla.html'),
+             encoding='utf-8').read()
+    js = s[s.index('function kpMesCompleto('):s.index('function kpSemPintar(')]
+    with tempfile.TemporaryDirectory() as tmp:
+        ruta = os.path.join(tmp, 'a.js')
+        with open(ruta, 'w', encoding='utf-8') as fh:
+            fh.write(ARNES_TITULAR.replace('__JS__', js))
+        r = subprocess.run([node, ruta], capture_output=True, text=True, encoding='utf-8',
+                           timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    inc, comp = out['incompleto'], out['completo']
+    assert 'deuda_neta_ebitda=2.25' in inc and 'spread_roic_wacc=0.02' in inc, inc
+    assert 'deuda_neta_ebitda=3.03' not in inc
+    assert inc.count('kp.titular.mes{"m":"2030-10","p":"2030-11"}') == 2, 'el mes se dice'
+    assert 'M11' in inc and 'M5' in inc, 'ingresos y EBITDA siguen siendo del mes elegido'
+    assert 'deuda_neta_ebitda=2.25' in comp and 'kp.titular.mes' not in comp
+
+
 def correr():
     casos = [prueba_clasificar, prueba_cuadra_y_operacion_es_caja, prueba_cambiaria_deuda,
              prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador,
-             prueba_intereses_en_financiamiento]
+             prueba_intereses_en_financiamiento, prueba_titular_mes_completo]
     fallos = 0
     for p in casos:
         try:
