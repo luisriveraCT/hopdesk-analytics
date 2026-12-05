@@ -41,6 +41,20 @@ FORMA (JSON, lista)
      "observado": {"valor": -1.0},
      "alta": "2030-02-01", "motivo": "...", "reportada_a_contabilidad": true}
 
+    {"id": "ic-NTS-NCS-2024-12",
+     "comprobacion": "cuadre_intercompania",
+     "pareja": "NTS→NCS", "periodo": "2024-12",
+     "observado": {"diferencia": 7500000.0}, "alta": ..., "motivo": ...}
+
+    {"id": "saldos-NCS-NL",
+     "comprobacion": "saldos_intercompania", "pareja": "NCS↔NL",
+     "observado": {"diferencia": 652329.59}, "alta": ..., "motivo": ...}
+
+Las dos intercompañía se casan por su DIFERENCIA: igual (al peso) → conocida;
+otra → cambió y vuelve a ser falla. La de saldos no lleva mes porque se revisa
+en el último mes cerrado, que avanza solo: mientras la diferencia siga siendo
+la misma es el mismo caso.
+
 Para los días, el caso es (entidad, periodo, campo) MIENTRAS SIGA NEGATIVO: en
 un mes abierto el valor cambia con cada registro y casarlo exacto haría que la
 excepción se rompiera a diario sin que nada nuevo hubiera pasado. El valor de
@@ -49,7 +63,12 @@ alta se conserva como referencia y se muestra junto al actual.
 """
 from typing import Dict, List, Optional, Tuple
 
-COMPROBACIONES = ('tipo_de_cambio', 'dias_no_negativos')
+COMPROBACIONES = ('tipo_de_cambio', 'dias_no_negativos', 'cuadre_intercompania',
+                  'saldos_intercompania')
+# Lo que identifica el caso en las comprobaciones que se casan por diferencia.
+_CLAVES_DIFERENCIA = {'cuadre_intercompania': ('pareja', 'periodo'),
+                      'saldos_intercompania': ('pareja',)}
+_TOL_DIFERENCIA = 0.5       # al peso
 _TOL_IMPORTE = 0.005        # medio centavo: los importes vienen con dos decimales
 _TOL_TASA = 0.00005
 
@@ -90,6 +109,12 @@ def validar(lista) -> List[Dict]:
             for k in ('total', 'total_moneda', 'tipo_cambio'):
                 if not isinstance(obs.get(k), (int, float)):
                     raise ErrorExcepcion(f'Excepción {eid}: falta observado.{k}.')
+        elif e['comprobacion'] in _CLAVES_DIFERENCIA:
+            for k in _CLAVES_DIFERENCIA[e['comprobacion']]:
+                if not e.get(k):
+                    raise ErrorExcepcion(f'Excepción {eid}: falta {k}.')
+            if not isinstance(obs.get('diferencia'), (int, float)):
+                raise ErrorExcepcion(f'Excepción {eid}: falta observado.diferencia.')
         else:
             for k in ('entidad', 'periodo', 'campo'):
                 if not e.get(k):
@@ -135,6 +160,20 @@ class Registro:
                 self.usadas.add(e['id'])
                 return e
         return None
+
+    def diferencia(self, comprobacion: str, caso: Dict, valor: float
+                   ) -> Tuple[str, Optional[Dict]]:
+        """('nueva' | 'conocida' | 'cambio', excepción o None) para un caso
+        intercompañía que no cuadra. `caso` trae las claves del tipo (pareja y,
+        si aplica, periodo); `valor` es la diferencia de hoy."""
+        claves = _CLAVES_DIFERENCIA[comprobacion]
+        for e in self.excepciones:
+            if (e['comprobacion'] == comprobacion
+                    and all(e.get(k) == caso.get(k) for k in claves)):
+                self.usadas.add(e['id'])
+                igual = abs(e['observado']['diferencia'] - valor) <= _TOL_DIFERENCIA
+                return ('conocida' if igual else 'cambio'), e
+        return 'nueva', None
 
     def sin_usar(self) -> List[Dict]:
         """Las excepciones cuyo caso ya no falla: Contabilidad lo corrigió (o el

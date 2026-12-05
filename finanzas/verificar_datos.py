@@ -248,12 +248,45 @@ def pruebas_sobre_datos_reales():
     print(f'  periodo comprobado: {anio_r}-{mes_r:02d}')
     r = co.analizar(anio_r, mes_r, verbose=False)
     for f in r['confirmadas']:
-        check(f"{f['a']}↔{f['b']} confirmada concilia",
-              abs(f['diferencia']) <= max(abs(f['saldo_a']) * 0.005, 1000))
         check(f"{f['a']}↔{f['b']} tiene signos opuestos",
               f['saldo_a'] * f['saldo_b'] <= 0)
     for f in r['a_revisar']:
         check(f"{f['a']}↔{f['b']} a revisar trae motivo", bool(f.get('motivo')))
+    revisar_saldos_ic(r, f'{anio_r}-{mes_r:02d}')
+
+
+def revisar_saldos_ic(r, periodo):
+    """Lo que A tiene por cobrar a B contra lo que B tiene por pagar a A, sobre
+    el resultado de consolidacion.analizar() de un mes.
+
+    Antes solo se exigía a las confirmadas —que concilian por definición—, y
+    las que «espejan pero no concilian» pasaban con tal de traer motivo: dos
+    préstamos entre empresas llevaban todo 2025 y 2026 sin cuadrar y la
+    verificación no lo decía."""
+    for f in r['confirmadas'] + r['a_revisar']:
+        par = f"{f['a']}↔{f['b']}"
+        tol = max(max(abs(f['saldo_a']), abs(f['saldo_b'])) * co.TOLERANCIA_PCT,
+                  co.TOLERANCIA_PISO)
+        dif = f['diferencia']
+        ok = abs(dif) <= tol
+        if not ok:
+            estado, exc = _registro().diferencia('saldos_intercompania', {'pareja': par}, dif)
+            fila = {'comprobacion': 'saldos_intercompania', 'entidad': par,
+                    'referencia': periodo,
+                    'detalle': (f"{f['a']} {f['saldo_a']:,.2f} · {f['b']} {f['saldo_b']:,.2f}"
+                                f" · diferencia {dif:,.2f}"),
+                    'motivo': (exc or {}).get('motivo', ''), 'alta': (exc or {}).get('alta', '')}
+            if estado == 'conocida':
+                conocida(f'{par}: los saldos entre las dos no concilian',
+                         f"{exc['motivo']} · desde {exc['alta']}")
+                _para_contabilidad.append(dict(fila, estado='conocida'))
+                ok = True
+            else:
+                _para_contabilidad.append(dict(
+                    fila, estado='CAMBIÓ' if estado == 'cambio' else 'NUEVA'))
+        check(f'{par}: lo que una tiene por cobrar es lo que la otra tiene por pagar',
+              ok, f"{f['a']} {f['saldo_a']:,.0f} · {f['b']} {f['saldo_b']:,.0f} · "
+                  f"diferencia {dif:,.0f} (tolerancia {tol:,.0f})")
 
 
 # ===========================================================================
@@ -716,12 +749,34 @@ def separar_desfases(serie, fuera):
             [x for x in fuera if x[0] in desfase])
 
 
+def intereses_cobrados_por_mes(cuentas, saldos):
+    """{periodo: intereses cobrados (haber − debe)} de las cuentas financieras
+    cuyo nombre dice intereses que la empresa cobra.
+
+    Se facturan pero se registran como producto financiero, no como ingreso:
+    lo facturado se compara contra ingresos MÁS estos intereses. Sin ellos NL
+    reconocía «el 93 %» de lo que factura y cada mes sin intereses salía como
+    falla (dic-2024, mar-2025)."""
+    from erp.clasificador_cuentas import es_interes_cobrado
+    cods = {c['codigo'] for c in cuentas.values()
+            if not c.get('es_acumulativa') and c.get('clase') == 'FINANCIERO'
+            and es_interes_cobrado(c.get('nombre', ''))}
+    out = {}
+    for s in saldos:
+        if s['codigo'] in cods and not s.get('es_apertura'):
+            p = f'{s["anio"]:04d}-{s["mes"]:02d}'
+            out[p] = out.get(p, 0.0) + s['haber'] - s['debe']
+    return out
+
+
 def pruebas_de_completitud():
     """Lo que ningún cuadre interno puede ver: que falten pólizas.
 
     1. El saldo de hoy de cada cuenta de activo y pasivo según SAP contra el
        nuestro (lo deja la extracción en extraccion_<EMP>.json).
-    2. Lo facturado contra los ingresos contables, mes por mes, con la banda
+    2. Lo facturado contra los ingresos contables (más los intereses cobrados,
+       que se facturan pero se registran como producto financiero), mes por
+       mes, con la banda
        de la propia empresa: un mes cuya contabilidad se quedó atrás (pólizas
        que no se bajaron) se sale de ella. Así se habría visto la caché vieja
        de septiembre y octubre de 2026.
@@ -758,6 +813,7 @@ def pruebas_de_completitud():
     import extraer_facturacion as ef
     for ini in inis:
         cuentas, saldos = mk.cargar_empresa(ini)
+        intereses = intereses_cobrados_por_mes(cuentas, saldos)
         facturado = {}
         for d in ef.cargar(ini, 'venta'):
             if d.get('clase_documento') == 'normal' and d.get('anio'):
@@ -768,7 +824,8 @@ def pruebas_de_completitud():
             if not (desde <= p < actual):        # el mes en curso todavía se llena
                 continue
             a, m = map(int, p.split('-'))
-            serie[p] = (facturado[p], av.estado_resultados(saldos, cuentas, a, m)['ingresos'])
+            serie[p] = (facturado[p], av.estado_resultados(saldos, cuentas, a, m)['ingresos']
+                        + intereses.get(p, 0.0))
         fuera, desfases = separar_desfases(serie, fuera_de_banda(serie))
         if desfases:
             print(f'  {ini}: desfase de un mes entre factura e ingreso (no es falla): '
@@ -781,6 +838,78 @@ def pruebas_de_completitud():
                 'motivo': '', 'alta': ''})
         check(f'{ini}: lo contable sigue a lo facturado ({len(serie)} meses)', not fuera,
               ', '.join(f'{p} {r:.0%} (habitual {med:.0%})' for p, r, med, _ in fuera[:6]))
+
+
+def pruebas_intercompania():
+    """Lo que A le facturó a B contra lo que B le compró a A, por pareja y mes.
+
+    Ver cuadre_intercompania: tolerancia max(1 %, 50 mil), el desfase de un mes
+    se informa aparte, y cada mes que no cuadra se explica factura por factura.
+    La consolidación solo es correcta si las dos partes cuadran: lo que una
+    registró y la otra no queda dentro del grupo como si fuera con terceros.
+    """
+    import repositorio as repo
+    import datetime as dt
+    import cuadre_intercompania as ci
+    cliente = repo.cliente_actual(repo.almacen_por_defecto())
+    inis = [e.iniciales for e in cliente.empresas_conectadas()]
+    hoy = dt.date.today()
+    actual = f'{hoy.year:04d}-{hoy.month:02d}'
+    desde = f'{hoy.year - 2:04d}-{hoy.month:02d}'
+    seccion('Intercompañía — lo que una facturó a otra contra lo que la otra le compró')
+    res = ci.cuadre(ci.cargar(cliente, inis), desde, actual)
+    revisar_cuadre_ic(res)
+
+
+def revisar_cuadre_ic(res):
+    """Las comprobaciones sobre un cuadre ya calculado (separado para poder
+    probarlo con un cuadre sintético)."""
+    import cuadre_intercompania as ci
+    for d in res['desfases']:
+        print(f"  {d['vendedor']}→{d['comprador']}: desfase de un mes en {d['periodo']} "
+              f"({d['diferencia']:+,.0f}; no es falla)")
+    for par, meses in res['parejas'].items():
+        nuevas = []
+        for p, m in meses.items():
+            if m['estado'] != 'falla':
+                continue
+            estado, exc = _registro().diferencia('cuadre_intercompania',
+                                                 {'pareja': par, 'periodo': p},
+                                                 m['diferencia'])
+            fila = {'comprobacion': 'cuadre_intercompania', 'entidad': par,
+                    'referencia': p,
+                    'detalle': (f"vendido {m['venta']:,.2f} · comprado {m['compra']:,.2f} · "
+                                f"diferencia {m['diferencia']:,.2f} · "
+                                + ' · '.join(ci.resumir(m['partidas']))),
+                    'motivo': (exc or {}).get('motivo', ''),
+                    'alta': (exc or {}).get('alta', '')}
+            if estado == 'conocida':
+                conocida(f'{par} {p}: lo facturado no cuadra con lo comprado',
+                         f"{exc['motivo']} · desde {exc['alta']}")
+                _para_contabilidad.append(dict(fila, estado='conocida'))
+            else:
+                nuevas.append((p, m))
+                _para_contabilidad.append(dict(
+                    fila, estado='CAMBIÓ' if estado == 'cambio' else 'NUEVA'))
+        check(f'{par}: lo facturado cuadra con lo comprado ({len(meses)} meses)',
+              not nuevas,
+              ' · '.join(f"{p} {m['diferencia']:+,.0f} ({'; '.join(ci.resumir(m['partidas']))})"
+                         for p, m in nuevas[:4]) + (' …' if len(nuevas) > 4 else ''))
+    # Las facturas que no encontraron su par van a la lista aunque su mes
+    # cuadre: si pesan, ya hicieron fallar el mes; si no, sigue siendo un folio
+    # que un lado tiene y el otro no.
+    for x in res['sin_par']:
+        venta = x['lado'] == 'venta'
+        _para_contabilidad.append({
+            'estado': 'SIN PAR', 'comprobacion': 'factura_ic_sin_par',
+            'entidad': f"{x['vendedor']}→{x['comprador']}", 'referencia': x['periodo'],
+            'detalle': (f"{'venta sin compra' if venta else 'compra sin venta'}: "
+                        f"folio {x['folio']} · ref {x['ref'] or '—'} · {x['fecha']} · "
+                        f"{x['importe']:,.2f}"),
+            'motivo': '', 'alta': ''})
+    if res['sin_par']:
+        print(f"  {len(res['sin_par'])} factura(s) IC sin su par en la ventana "
+              f"(van a la lista para Contabilidad)")
 
 
 # ===========================================================================
@@ -797,6 +926,10 @@ if __name__ == '__main__':
         faltan.append(e.filename)
     try:
         pruebas_de_completitud()
+    except FileNotFoundError as e:
+        faltan.append(e.filename)
+    try:
+        pruebas_intercompania()
     except FileNotFoundError as e:
         faltan.append(e.filename)
     try:

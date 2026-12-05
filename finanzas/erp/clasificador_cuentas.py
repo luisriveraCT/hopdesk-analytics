@@ -261,6 +261,26 @@ def es_impuesto_a_la_utilidad(codigo: str, cuentas: Dict[str, Dict]) -> bool:
     return False
 
 
+# Intereses que la empresa COBRA. Se facturan como cualquier servicio (a las
+# empresas del grupo o a clientes), pero la contabilidad los registra como
+# producto financiero y no como ingreso. Quien compare lo facturado contra lo
+# contable tiene que sumarlos: sin ellos, una empresa que presta al grupo
+# parece reconocer el 93 % de lo que factura, y un mes sin intereses parece
+# un ingreso de más.
+# Hace falta «intereses» Y una palabra de cobro: «Intereses de Mutuo» o
+# «Intereses Pagados» no entran.
+_INTERES = ('interes', 'intereses', 'interest')
+_COBRO = ('cobrado', 'cobrados', 'a favor', 'ganado', 'ganados', 'income',
+          'earned', 'received', 'receivable')
+
+
+def es_interes_cobrado(nombre: str) -> bool:
+    """¿El nombre de la cuenta dice intereses que la empresa cobra?"""
+    n = normalizar(nombre)
+    return (any(re.search(r'\b' + t + r'\b', n) for t in _INTERES)
+            and any(re.search(r'\b' + re.escape(t) + r'\b', n) for t in _COBRO))
+
+
 def _raiz_de(cuenta: Dict, indice: Dict[str, Dict]) -> Dict:
     """Sube por el árbol hasta la cuenta sin padre. Protegido contra ciclos:
     un catálogo corrupto con A padre de B y B padre de A colgaría el proceso."""

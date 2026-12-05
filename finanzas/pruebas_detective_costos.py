@@ -192,6 +192,17 @@ def prueba_clasificaciones():
     assert (c['categoria'], c['subcategoria'], c['regla']) == ('dya', 'operativa',
                                                                'f-dya-operativa')
     assert cat('6152', 'BB', cuentas_bb)[:2] == ('gasto_operacion', 'alta')
+    # Aunque la norma contara la prima de seguro como D&A, ninguna regla de D&A
+    # de fábrica compite con f-seguros: la cuenta no depende del orden.
+    import mapeo_kpis as _mk
+    _orig = _mk.es_depreciacion_gasto
+    try:
+        _mk.es_depreciacion_gasto = lambda *a, **k: True
+        c = dc.clasificar_cuenta('6152', cuentas_bb, 'BB', [])
+        assert (c['categoria'], c['regla'], c['coincidencias']) == (
+            'gasto_operacion', 'f-seguros', 1), c
+    finally:
+        _mk.es_depreciacion_gasto = _orig
     # especificidad: rama+nombre gana a rama sola
     assert cat('6161') == ('costo_directo', 'alta', 'nw-ic-servicio-operativo', True)
     assert cat('6162') == ('gasto_operacion', 'alta', 'nw-ic-administrativo', True)

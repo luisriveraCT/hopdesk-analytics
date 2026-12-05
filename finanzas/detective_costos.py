@@ -265,12 +265,18 @@ REGLAS_FABRICA: List[Dict] = [
      'porque': 'La participación de los trabajadores en las utilidades es una '
                'prestación al personal: costo laboral de operación, no impuesto a '
                'la utilidad.'},
-    {'id': 'f-dya', 'cuando': {'clase': ['GASTO'], 'es_dya': True},
+    # Las dos de D&A excluyen los seguros POR NOMBRE, y no solo por la norma:
+    # «Amortización - Primas de Seguro» dice amortización, y si la norma del
+    # cliente no excluyera los pagos anticipados, f-dya y f-seguros aplicarían
+    # a la vez y la cuenta dependería del orden o del puntaje. Así no compiten.
+    {'id': 'f-dya', 'cuando': {'clase': ['GASTO'], 'es_dya': True,
+                               'excepto_nombre': ['seguro', 'insurance']},
      'categoria': 'dya', 'subcategoria': 'administrativa', 'confianza': 'alta',
      'porque': 'Depreciación o amortización de activos de uso general (oficina, '
                'cómputo, programas, mejoras): fuera del costo del servicio.'},
     {'id': 'f-dya-operativa',
      'cuando': {'clase': ['GASTO'], 'es_dya': True,
+                'excepto_nombre': ['seguro', 'insurance'],
                 'nombre': ['equipo de transporte', 'maquinaria', 'montacarga',
                            'tractocamion', 'vehiculos', 'transport equipment',
                            'machinery', 'vehicles', 'forklift']},

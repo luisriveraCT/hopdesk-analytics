@@ -102,8 +102,48 @@ def prueba_cargar():
         raise AssertionError('un registro roto no se puede ignorar')
 
 
+IC = {'id': 'ic-AA-BB-2030-01', 'comprobacion': 'cuadre_intercompania',
+      'pareja': 'AA→BB', 'periodo': '2030-01', 'observado': {'diferencia': 7500.0},
+      'alta': '2030-02-01', 'motivo': 'factura fechada en otro mes'}
+SALDOS = {'id': 'saldos-AA-BB', 'comprobacion': 'saldos_intercompania',
+          'pareja': 'AA↔BB', 'observado': {'diferencia': -931.5},
+          'alta': '2030-02-01', 'motivo': 'préstamo sin conciliar'}
+
+
+def prueba_intercompania():
+    r = xd.Registro(xd.validar([IC, SALDOS]))
+    caso = {'pareja': 'AA→BB', 'periodo': '2030-01'}
+    assert r.diferencia('cuadre_intercompania', caso, 7500.4)[0] == 'conocida'
+    assert r.diferencia('cuadre_intercompania', caso, 7501.0)[0] == 'cambio'
+    assert r.diferencia('cuadre_intercompania', caso, 7499.0)[0] == 'cambio'
+    # otro mes u otra pareja: nueva
+    assert r.diferencia('cuadre_intercompania', {**caso, 'periodo': '2030-02'},
+                        7500.0) == ('nueva', None)
+    assert r.diferencia('cuadre_intercompania', {**caso, 'pareja': 'BB→AA'},
+                        7500.0)[0] == 'nueva'
+    # los saldos no llevan mes: el mismo caso en cualquier mes cerrado
+    assert r.diferencia('saldos_intercompania', {'pareja': 'AA↔BB', 'periodo': 'x'},
+                        -931.5)[0] == 'conocida'
+    # una comprobación no casa con la otra aunque la pareja coincida
+    assert r.diferencia('saldos_intercompania', {'pareja': 'AA→BB'}, 7500.0)[0] == 'nueva'
+    assert r.sin_usar() == []
+    for falta in ('pareja', 'observado'):
+        try:
+            xd.validar([{k: v for k, v in IC.items() if k != falta}])
+            raise AssertionError(f'aceptó una excepción IC sin {falta}')
+        except xd.ErrorExcepcion:
+            pass
+    try:
+        xd.validar([{k: v for k, v in IC.items() if k != 'periodo'}])
+        raise AssertionError('aceptó un cuadre IC sin periodo')
+    except xd.ErrorExcepcion:
+        pass
+    xd.validar([{k: v for k, v in SALDOS.items()}])     # saldos sin periodo: válida
+
+
 def correr():
     casos = [prueba_conocida_cambio_nueva, prueba_sin_usar, prueba_validacion,
+             prueba_intercompania,
              prueba_cargar]
     fallos = 0
     for p in casos:
