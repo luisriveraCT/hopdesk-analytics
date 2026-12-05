@@ -36,9 +36,12 @@ import mapeo_kpis as mk                                         # noqa: E402
 import pruebas_detective_costos as pd                           # noqa: E402
 
 MESES = ('2030-01', '2030-02')
-ELIMINADO = 50.0          # lo vendido entre empresas en el Grupo, inventado
-COMPRADO = 45.0           # lo comprado: la diferencia (5) va a su renglón
-FUERA = 3.0               # de lo comprado, lo registrado en cuentas sin marcar
+# Lo comprado tiene que pasar del costo directo IC de las empresas (196 en
+# enero, 392 en febrero) para que también se elimine gasto de operación; si no,
+# la parte de cuentas sin marcar no tendría de dónde salir.
+ELIMINADO = 500.0         # lo vendido entre empresas en el Grupo, inventado
+COMPRADO = 480.0          # lo comprado: la diferencia (20) va a su renglón
+FUERA = 30.0              # de lo comprado, lo registrado en cuentas sin marcar
 
 
 # Dos casos que el catálogo del detective no trae y la tabla sí tiene que
@@ -46,8 +49,9 @@ FUERA = 3.0               # de lo comprado, lo registrado en cuentas sin marcar
 # EBITDA) y una cuenta de clase Otro (después de la operación).
 EXTRA = [pd._c('6153', 'Depreciacion - Mobiliario de Oficina', '615'),
          pd._c('8', 'Otros Ingresos y Gastos', acum=True),
-         pd._c('81', 'Otros Gastos', '8')]
-MOVS_EXTRA = {'6153': (25, 0), '81': (6, 0)}
+         pd._c('81', 'Otros Gastos', '8'),
+         pd._c('512', 'Costo de Activo Fijo Vendido', '51')]
+MOVS_EXTRA = {'6153': (25, 0), '81': (6, 0), '512': (10, 0)}
 
 
 def _empresa(ini, factor):
@@ -110,6 +114,7 @@ def prueba_un_solo_renglon():
     assert por_r['6181'] == 'costo_servicio' and por_r['6151'] == 'costo_servicio'
     assert por_r['411'] == 'ingresos'
     assert por_r['412'] == 'no_recurrentes', 'la venta de activo fijo no es ingreso'
+    assert por_r['512'] == 'no_recurrentes', 'ni su costo es costo del servicio'
     assert por_r['6153'] == 'dya', 'la D&A de oficina no va en el costo del servicio'
     assert por_r['81'] == 'financiero', 'lo de clase Otro va después de la operación'
     assert cuentas['81']['clase'] == 'OTRO'
@@ -136,8 +141,15 @@ def prueba_igual_que_lo_publicado():
             assert abs(r['ebitda_recurrente'] - (r['utilidad_bruta'] + r['gasto_operacion']
                                                  + r['mas_dya_costo'])) < 0.005
             assert abs(r['ebitda'] - (r['ebitda_recurrente'] + r['no_recurrentes'])) < 0.005
-            assert abs(r['no_recurrentes'] - 50 * factor * m) < 0.005, 'la venta de activo'
+            # la venta del activo (50) menos su costo (10)
+            assert abs(r['no_recurrentes'] - 40 * factor * m) < 0.005, 'la venta de activo'
             assert r['diferencia_ic'] == 0, 'una empresa no tiene diferencia IC'
+            # la fila publicada: el gasto de operación es el renglón más la D&A
+            # de fuera del costo, sin el costo del activo vendido, y los
+            # renglones vuelven a dar la utilidad de operación
+            assert abs(fila['gastos_operacion'] + r['gasto_operacion'] + r['dya']) < 0.005
+            assert abs(fila['ingresos'] - fila['costo_servicio'] - fila['gastos_operacion']
+                       + fila['otros_ingresos_no_recurrentes'] - fila['ebit']) < 0.005
 
 
 def prueba_grupo():

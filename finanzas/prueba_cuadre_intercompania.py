@@ -326,9 +326,12 @@ def prueba_consolidar_sin_minimo():
         facturas = {
             ('AA', 'venta'): [fac('AA', 'venta', 1, '2030-01-10', 100.0, rfc='RFCBB'),
                               fac('AA', 'venta', 2, '2030-01-11', 999.0, rfc='OTRO'),
+                              fac('AA', 'venta', 4, '2030-01-11', 77.0, rfc='RFCAA'),
+                              fac('AA', 'venta', 5, '2029-12-20', 60.0, rfc='RFCBB'),
                               fac('AA', 'venta', 3, '2030-01-11', 50.0, rfc='RFCBB',
                                   cancelada=True, clase='cancelada')],
-            ('BB', 'compra'): [fac('BB', 'compra', 7, '2030-01-12', 400.0, rfc='RFCAA')],
+            ('BB', 'compra'): [fac('BB', 'compra', 7, '2030-01-12', 400.0, rfc='RFCAA'),
+                               fac('BB', 'compra', 8, '2029-12-21', 60.0, rfc='RFCAA')],
             ('AA', 'compra'): [], ('BB', 'venta'): []}
         for (ini, tipo), docs in facturas.items():
             with open(os.path.join(tmp, f'facturas_{ini}_{tipo}.json'), 'w',
@@ -349,7 +352,7 @@ def prueba_consolidar_sin_minimo():
     # 6162 15 (GASTO); lo comprado según facturas: 400
     ic_costo, ic_gasto = 20 * 3.0, (90 + 15) * 3.0
     fuera = 400.0 - ic_costo - ic_gasto
-    assert c['eliminado_resultados'] == 100.0, 'solo lo vendido al grupo, sin canceladas'
+    assert c['eliminado_resultados'] == 100.0,         'solo lo vendido a OTRA empresa del grupo, sin canceladas ni a sí misma'
     assert c['eliminado_compras'] == 400.0
     assert (c['eliminado_costo'], c['eliminado_gasto']) == (ic_costo, ic_gasto)
     assert c['eliminado_fuera_de_cuentas'] == fuera
@@ -361,8 +364,9 @@ def prueba_consolidar_sin_minimo():
     assert abs(r['utilidad_neta'] - s('utilidad_neta')) < 0.01, 'consolidar movió la utilidad'
     assert abs(r['resultado_antes_impuestos'] - s('resultado_antes_impuestos')) < 0.01
     # en la apertura no hay estado de resultados que consolidar
+    # (aunque ese mes sí haya facturas entre las dos)
     assert ap['es_apertura'] and ap['diferencia_ic'] == 0 and ap['eliminado_compras'] == 0
-    assert ap['eliminado_fuera_de_cuentas'] == 0
+    assert ap['eliminado_resultados'] == 0 and ap['eliminado_fuera_de_cuentas'] == 0
     assert av is not None
 
 
