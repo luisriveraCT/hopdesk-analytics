@@ -22,7 +22,8 @@ LOS RENGLONES
 Operación     utilidad neta + D&A (del Estado de Resultados)
               + diferencia cambiaria de la deuda en dólares (no es efectivo)
               ± Δ clientes, inventarios, proveedores, impuestos, otros operativos
-Inversión     activo fijo (compras netas de bajas) · inversiones de tesorería
+Inversión     activo fijo (compras netas de bajas, obras en proceso e
+              intangibles) · inversiones de tesorería
 Financiamiento deuda con costo · préstamos entre empresas del grupo · capital
 
   · La D&A se suma de vuelta con la del Estado de Resultados; lo que la
@@ -89,6 +90,15 @@ _OPERATIVOS = ('anticipo', 'anticipos', 'pagos anticipados', 'seguro', 'seguros'
                'vacaciones', 'aguinaldo', 'funcionarios', 'empleados', 'gastos',
                'prepaid', 'deposits', 'accrued')
 _USD = ('usd', 'dolar', 'dolares', 'dlls', 'dls', 'us')
+# Lo que se está construyendo es inversión, aunque cuelgue del circulante: las
+# naves de una empresa que construye para rentar pasan por «obras en proceso».
+_OBRAS = ('obras en proceso', 'obra en proceso', 'construcciones en proceso',
+          'construccion en proceso', 'proyectos en proceso', 'construction in progress')
+# Intangibles: activo que se compra (inversión); su amortización acumulada va
+# como la depreciación acumulada.
+_INTANGIBLES = ('programas de computo', 'licencias', 'software', 'intangible',
+                'intangibles', 'marcas', 'patentes')
+_AMORTIZACION = ('amortizacion', 'amortizaciones', 'amortization')
 _CAMBIARIA = ('tipo de cambio', 'cambiaria', 'cambiarias', 'diferencia en cambios',
               'exchange')
 
@@ -133,6 +143,7 @@ def clasificar(codigo, cuentas, empresa, ic_codigos, reglas=()) -> Optional[str]
     if cta.get('es_acumulativa') or cta.get('clase') not in ('ACTIVO', 'PASIVO', 'CAPITAL'):
         return None
     nombre = _norm(cta.get('nombre', ''))
+    rama = ' '.join(mk._cadena_nombres(codigo, cuentas))
     for r in reglas:
         if r.get('empresas') and empresa not in r['empresas']:
             continue
@@ -143,7 +154,7 @@ def clasificar(codigo, cuentas, empresa, ic_codigos, reglas=()) -> Optional[str]
         return 'efectivo'
     if codigo in ic_codigos or rubro == 'partes_relacionadas':
         return 'prestamos_grupo'
-    if cta['clase'] != 'CAPITAL' and _hay(_IMPUESTOS, nombre):
+    if cta['clase'] != 'CAPITAL' and _hay(_IMPUESTOS, rama):
         return 'impuestos'
     if rubro == 'deuda_con_costo':
         return 'deuda'
@@ -151,6 +162,10 @@ def clasificar(codigo, cuentas, empresa, ic_codigos, reglas=()) -> Optional[str]
         return 'activo_fijo'
     if rubro == 'depreciacion_acumulada':
         return 'dep_acumulada'
+    if cta['clase'] == 'ACTIVO' and _hay(_OBRAS, rama):
+        return 'activo_fijo'
+    if cta['clase'] == 'ACTIVO' and _hay(_INTANGIBLES, rama):
+        return 'dep_acumulada' if _hay(_AMORTIZACION, nombre) else 'activo_fijo'
     if cta['clase'] == 'ACTIVO' and _hay(_TESORERIA, nombre):
         return 'tesoreria'
     if rubro == 'cuentas_x_cobrar':
@@ -161,7 +176,7 @@ def clasificar(codigo, cuentas, empresa, ic_codigos, reglas=()) -> Optional[str]
         return 'proveedores'
     if cta['clase'] == 'CAPITAL':
         return 'capital'
-    if _hay(_OPERATIVOS, ' '.join(mk._cadena_nombres(codigo, cuentas))):
+    if _hay(_OPERATIVOS, rama):
         return 'otros_operativos'
     return 'sin_clasificar'
 

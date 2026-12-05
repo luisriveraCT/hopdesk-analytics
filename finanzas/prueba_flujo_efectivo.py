@@ -38,6 +38,11 @@ CATALOGO = [
     _c('1132', 'Intercam Casa de Bolsa', '113'), _c('1133', 'Gastos por Comprobar', '113'),
     _c('1134', 'Cosa Rara', '11'),
     _c('114', 'Impuestos por Recuperar', '11', True), _c('1141', 'IVA Acreditable 16%', '114'),
+    _c('115', 'Obras en Proceso', '11', True), _c('1151', 'Nave Norte', '115', True),
+    _c('11511', 'Cimentacion', '1151'),
+    _c('116', 'Impuestos por Compensar', '11', True), _c('1161', 'Pago de lo Indebido', '116'),
+    _c('19', 'Activo Diferido', '1', True), _c('191', 'Programas de Computo', '19'),
+    _c('192', 'Amortizacion de Programas de Computo', '19'),
     _c('12', 'Activo Fijo', '1', True), _c('121', 'Equipo de Transporte', '12'),
     _c('122', 'Depreciacion Acumulada', '12'),
     _c('2', 'Pasivos', acum=True), _c('21', 'Pasivo Corto Plazo', '2', True),
@@ -92,6 +97,8 @@ def prueba_clasificar():
                 '1134': 'sin_clasificar', '1141': 'impuestos', '121': 'activo_fijo',
                 '122': 'dep_acumulada', '211': 'proveedores', '2121': 'prestamos_grupo',
                 '213': 'impuestos', '214': 'sin_clasificar', '215': 'sin_clasificar',
+                '11511': 'activo_fijo', '1161': 'impuestos', '191': 'activo_fijo',
+                '192': 'dep_acumulada',
                 '251': 'deuda', '252': 'deuda', '31': 'capital',
                 '41': None, '61': None, '111': None}
     for c, r in esperado.items():
