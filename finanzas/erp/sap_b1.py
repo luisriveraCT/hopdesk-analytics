@@ -658,24 +658,16 @@ def extraer_catalogo_cuentas(ses: SesionSAP) -> List[Dict]:
 ASIENTOS_DE_CIERRE = {'ttClosingBalance', 'ttOpeningBalance'}
 
 
-def extraer_movimientos_mes(ses: SesionSAP, anio: int, mes: int) -> Dict[str, Dict]:
-    """Movimientos (debe/haber) por cuenta de UN mes, desde las pólizas.
-
-    Unidad mínima de trabajo de la extracción. Se hace mes por mes a
-    propósito: son seis años por cinco empresas, y bajar un año entero de
-    pólizas con sus líneas anidadas en una sola llamada es justo la forma de
-    provocar un timeout a media descarga y perder todo el avance.
-    """
+def _acumular_polizas(pol) -> Tuple[Dict[str, Dict], List[int]]:
+    """(movimientos por cuenta, números de póliza) de una lista de pólizas.
+    Los números incluyen las de cierre y reapertura —están en SAP y en el
+    índice—; sus importes no se suman (ver ASIENTOS_DE_CIERRE)."""
     from collections import defaultdict
-    ultimo_dia = [31, 29 if (anio % 4 == 0 and (anio % 100 != 0 or anio % 400 == 0)) else 28,
-                  31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1]
-    filtro = (f"ReferenceDate ge '{anio}-{mes:02d}-01' and "
-              f"ReferenceDate le '{anio}-{mes:02d}-{ultimo_dia}'")
-    pol = ses.get_todo('JournalEntries', filtro=filtro,
-                       select=['ReferenceDate', 'JdtNum', 'OriginalJournal',
-                               'JournalEntryLines'])
     acum = defaultdict(lambda: {'debe': 0.0, 'haber': 0.0, 'n_asientos': 0})
+    numeros = []
     for p in pol:
+        if p.get('JdtNum') is not None:
+            numeros.append(int(p['JdtNum']))
         if p.get('OriginalJournal') in ASIENTOS_DE_CIERRE:
             continue
         for l in (p.get('JournalEntryLines') or []):
@@ -685,7 +677,118 @@ def extraer_movimientos_mes(ses: SesionSAP, anio: int, mes: int) -> Dict[str, Di
             acum[cta]['debe'] += float(l.get('Debit') or 0)
             acum[cta]['haber'] += float(l.get('Credit') or 0)
             acum[cta]['n_asientos'] += 1
-    return dict(acum)
+    return dict(acum), sorted(numeros)
+
+
+def polizas_mes(ses: SesionSAP, anio: int, mes: int) -> Tuple[Dict[str, Dict], List[int]]:
+    """(movimientos por cuenta, números de póliza) de UN mes.
+
+    Unidad mínima de trabajo de la extracción. Se hace mes por mes a
+    propósito: son seis años por cinco empresas, y bajar un año entero de
+    pólizas con sus líneas anidadas en una sola llamada es justo la forma de
+    provocar un timeout a media descarga y perder todo el avance.
+    """
+    ultimo_dia = [31, 29 if (anio % 4 == 0 and (anio % 100 != 0 or anio % 400 == 0)) else 28,
+                  31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1]
+    filtro = (f"ReferenceDate ge '{anio}-{mes:02d}-01' and "
+              f"ReferenceDate le '{anio}-{mes:02d}-{ultimo_dia}'")
+    pol = ses.get_todo('JournalEntries', filtro=filtro,
+                       select=['ReferenceDate', 'JdtNum', 'OriginalJournal',
+                               'JournalEntryLines'])
+    return _acumular_polizas(pol)
+
+
+def extraer_movimientos_mes(ses: SesionSAP, anio: int, mes: int) -> Dict[str, Dict]:
+    """Movimientos (debe/haber) por cuenta de UN mes (ver polizas_mes)."""
+    return polizas_mes(ses, anio, mes)[0]
+
+
+# =============================================================================
+# CUALQUIER MES PUEDE CAMBIAR: EL ÍNDICE DE PÓLIZAS
+# =============================================================================
+# Contabilidad registra y corrige meses pasados todo el tiempo (se midió en
+# diciembre de 2026: facturas capturadas el día 3 con fecha de enero a agosto).
+# Antes cada mes se bajaba UNA vez y se reusaba para siempre, así que lo que
+# llegaba después nunca entraba, y ningún cuadre lo veía: el balance y los
+# resultados salen de las mismas pólizas.
+#
+# En cada corrida se baja el ÍNDICE de todas las pólizas —solo número y
+# fecha, sin importes—, que es barato y, como va SIN filtro, el servidor sí lo
+# puede contar (/$count con filtro no sirve en este Service Layer). Un mes
+# cuyo conjunto de pólizas no sea el que tiene la caché se vuelve a bajar.
+# Una póliza contabilizada no cambia de importe en SAP: se cancela con otra.
+# Por eso el conjunto de números basta para saber si el mes cambió.
+#
+# Y lo que se baja se verifica contra el índice: si el mes trae menos pólizas
+# de las que el índice dice, una página se truncó y no se sigue.
+def indice_polizas(ses: SesionSAP) -> Dict[str, List[int]]:
+    """{'AAAA-MM': [números de póliza]} de TODAS las pólizas de la empresa."""
+    from collections import defaultdict
+    filas = ses.get_todo('JournalEntries', select=['JdtNum', 'ReferenceDate'],
+                         orderby='JdtNum')
+    idx = defaultdict(list)
+    for p in filas:
+        idx[(p.get('ReferenceDate') or '')[:7]].append(int(p['JdtNum']))
+    return {k: sorted(v) for k, v in idx.items()}
+
+
+# EL ÍNDICE COMPLETO ES CARO; LO NUEVO ES BARATO. Una empresa grande tiene
+# cientos de miles de pólizas. Pero en SAP una póliza contabilizada no cambia
+# ni se borra: cualquier cambio, aunque sea de un mes de hace años, entra como
+# una póliza NUEVA con número (JdtNum) mayor que todas las anteriores. Así que
+# basta pedir las pólizas con número mayor al último visto. Y para no confiar
+# a ciegas en eso, el total se comprueba contra /$count SIN filtro (el único
+# conteo fiable aquí): tiene que dar lo anterior más lo nuevo. Si no da —algo
+# se borró o se truncó—, o si el índice completo tiene más de una semana, se
+# baja el índice completo.
+DIAS_INDICE_COMPLETO = 7
+
+
+def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None,
+                       dias_completo: int = DIAS_INDICE_COMPLETO) -> Tuple[Dict, str]:
+    """(estado nuevo del índice, cómo se obtuvo).
+
+    estado = {'por_mes': {'AAAA-MM': [JdtNum]}, 'max_jdt', 'total', 'completo_en'}.
+    Cómo: 'completo (primera vez)' | 'completo (semanal)' | 'completo (el conteo
+    no cuadró)' | 'incremental'."""
+    import datetime as _dt
+    hoy_fecha = hoy_fecha or _dt.date.today()
+
+    def completo(motivo):
+        por_mes = indice_polizas(ses)
+        todos = [n for v in por_mes.values() for n in v]
+        return ({'por_mes': por_mes, 'max_jdt': max(todos) if todos else 0,
+                 'total': len(todos), 'completo_en': hoy_fecha.isoformat()},
+                f'completo ({motivo})')
+
+    if not estado or 'por_mes' not in estado:
+        return completo('primera vez')
+    if (hoy_fecha - _dt.date.fromisoformat(estado['completo_en'])).days >= dias_completo:
+        return completo('semanal')
+    nuevas = ses.get_todo('JournalEntries', select=['JdtNum', 'ReferenceDate'],
+                          filtro=f'JdtNum gt {int(estado["max_jdt"])}', orderby='JdtNum')
+    total = ses.contar('JournalEntries')
+    if total is None or total != estado['total'] + len(nuevas):
+        return completo('el conteo no cuadró')
+    por_mes = {k: list(v) for k, v in estado['por_mes'].items()}
+    for p in nuevas:
+        por_mes.setdefault((p.get('ReferenceDate') or '')[:7], []).append(int(p['JdtNum']))
+    por_mes = {k: sorted(v) for k, v in por_mes.items()}
+    maximo = max([estado['max_jdt']] + [int(p['JdtNum']) for p in nuevas])
+    return ({'por_mes': por_mes, 'max_jdt': maximo, 'total': total,
+             'completo_en': estado['completo_en']}, 'incremental')
+
+
+def _cambios_por_cuenta(antes: Dict[str, Dict], despues: Dict[str, Dict]) -> List[List]:
+    """[[cuenta, Δdebe, Δhaber]] de las cuentas que cambiaron, la mayor primero."""
+    out = []
+    for cta in set(antes) | set(despues):
+        a, d = antes.get(cta, {}), despues.get(cta, {})
+        dd = round((d.get('debe') or 0) - (a.get('debe') or 0), 2)
+        dh = round((d.get('haber') or 0) - (a.get('haber') or 0), 2)
+        if abs(dd) >= 0.01 or abs(dh) >= 0.01:
+            out.append([cta, dd, dh])
+    return sorted(out, key=lambda x: -(abs(x[1]) + abs(x[2])))
 
 
 def extraer_saldo_apertura(ses: SesionSAP, hasta_anio: int) -> Dict[str, Dict]:
@@ -699,32 +802,64 @@ def extraer_saldo_apertura(ses: SesionSAP, hasta_anio: int) -> Dict[str, Dict]:
     por exactamente el monto que falta. El Estado de Resultados no sufre esto
     porque es un flujo del mes, pero el Balance sí.
     """
-    from collections import defaultdict
+    return polizas_apertura(ses, hasta_anio)[0]
+
+
+def polizas_apertura(ses: SesionSAP, hasta_anio: int) -> Tuple[Dict[str, Dict], List[int]]:
+    """(saldo acumulado por cuenta antes del 1-ene-<hasta_anio>, números de
+    póliza). Mismo criterio que los meses, y aquí importa más: el rango corta
+    justo en un 1 de enero, o sea entre un asiento de cierre y su reapertura.
+    Incluirlos dejaría el saldo de apertura en cero —el cierre ya ocurrió, la
+    reapertura todavía no— y el Balance arrancaría sin capital ni activo fijo."""
     filtro = f"ReferenceDate lt '{hasta_anio}-01-01'"
     pol = ses.get_todo('JournalEntries', filtro=filtro,
-                       select=['ReferenceDate', 'OriginalJournal', 'JournalEntryLines'])
-    acum = defaultdict(lambda: {'debe': 0.0, 'haber': 0.0, 'n_asientos': 0})
-    for p in pol:
-        # Mismo criterio que en los movimientos mensuales, y aquí importa más:
-        # este rango corta justo en un 1 de enero, o sea entre un asiento de
-        # cierre y su reapertura. Incluirlos dejaría el saldo de apertura en
-        # cero —el cierre ya ocurrió, la reapertura todavía no— y el Balance
-        # arrancaría sin capital ni activo fijo.
-        if p.get('OriginalJournal') in ASIENTOS_DE_CIERRE:
-            continue
-        for l in (p.get('JournalEntryLines') or []):
-            cta = str(l.get('AccountCode', '')).strip()
-            if not cta:
-                continue
-            acum[cta]['debe'] += float(l.get('Debit') or 0)
-            acum[cta]['haber'] += float(l.get('Credit') or 0)
-            acum[cta]['n_asientos'] += 1
-    return dict(acum)
+                       select=['ReferenceDate', 'JdtNum', 'OriginalJournal', 'JournalEntryLines'])
+    return _acumular_polizas(pol)
+
+
+def comparar_con_saldo_actual(ses: SesionSAP, cuentas: List[Dict],
+                              saldos: List[Dict]) -> Dict:
+    """COMPLETITUD CON UNA FUENTE QUE NO SON NUESTRAS PÓLIZAS.
+
+    El balance y los resultados se arman sumando las mismas pólizas, así que
+    sus cuadres no ven una póliza que falte. `ChartOfAccounts.CurrentBalance`
+    lo calcula SAP por su cuenta: es el saldo de HOY de cada cuenta. Se compara
+    contra nuestro último saldo acumulado, solo en cuentas de ACTIVO y PASIVO
+    (las de resultados y capital no sirven: el cierre anual de SAP las lleva al
+    capital y aquí no se cierran).
+
+    El signo de SAP no se supone: se prueba con las dos convenciones y se usa
+    la que coincide en más cuentas. Las pólizas con fecha futura (después del
+    mes en curso) están en el saldo de SAP y no en el nuestro: si hay
+    diferencias, el informe dice cuántas pólizas futuras hay.
+    """
+    try:
+        crudo = ses.get_todo('ChartOfAccounts', select=['Code', 'CurrentBalance'])
+    except Exception as e:                                   # noqa: BLE001
+        return {'disponible': False, 'error': str(e)[:200]}
+    sap = {str(c.get('Code')).strip(): float(c.get('CurrentBalance') or 0) for c in crudo}
+    clase = {c['codigo']: c.get('clase') for c in cuentas}
+    ultimo = {}
+    for s in saldos:
+        k = s['codigo']
+        if k not in ultimo or (s['anio'], s['mes']) > (ultimo[k]['anio'], ultimo[k]['mes']):
+            ultimo[k] = s
+    pares = [(k, round(ultimo[k]['saldo_final'], 2) if k in ultimo else 0.0, round(v, 2))
+             for k, v in sap.items() if clase.get(k) in ('ACTIVO', 'PASIVO')]
+    igual = sum(1 for _, n, v in pares if abs(n - v) <= 1)
+    contrario = sum(1 for _, n, v in pares if abs(n + v) <= 1)
+    signo = -1 if contrario > igual else 1
+    difieren = [[k, n, v] for k, n, v in pares if abs(n - signo * v) > 1]
+    return {'disponible': True, 'cuentas_revisadas': len(pares), 'signo_sap': signo,
+            'difieren': sorted(difieren, key=lambda x: -abs(x[1] - signo * x[2]))}
 
 
 def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
                            cache_dir: Optional[str] = None,
-                           progreso=None, con_apertura: bool = True) -> List[Dict]:
+                           progreso=None, con_apertura: bool = True,
+                           meses_siempre: int = 2, informe: Optional[Dict] = None,
+                           hoy: Optional[Tuple[int, int]] = None,
+                           hoy_fecha=None) -> List[Dict]:
     """Saldos mensuales por cuenta, desde 'desde_anio' hasta hoy.
 
     POR QUÉ SE DERIVAN Y NO SE PIDEN: el Service Layer no expone balanza de
@@ -733,51 +868,131 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
     pólizas es la única fuente fiel, y además queda auditable: cada saldo se
     puede rastrear hasta sus asientos.
 
-    REANUDABLE: con `cache_dir`, cada mes ya bajado se guarda en disco y una
-    segunda corrida lo salta. Si se cae la red en el mes 40 de 70, al volver a
-    correr retoma donde se quedó en vez de empezar de cero.
+    CACHÉ QUE SE VERIFICA, NO QUE SE CREE: cada mes ya bajado se guarda en
+    disco junto con los números de sus pólizas. En cada corrida se baja el
+    índice de pólizas de SAP (ver indice_polizas) y solo se reusa el mes cuyo
+    conjunto de pólizas no cambió; los `meses_siempre` más recientes se bajan
+    siempre. Sigue siendo reanudable: si se cae la red en el mes 40 de 70, lo
+    ya bajado y verificado se reusa.
+
+    `informe` (opcional) se llena con lo que pasó: meses reusados, bajados y
+    por qué, y los que cambiaron en SAP con sus cuentas y montos.
+    El índice se actualiza con lo nuevo (ver indice_actualizado); el completo
+    se baja la primera vez, cada semana o si el conteo no cuadra.
+
+    `hoy` = (año, mes) y `hoy_fecha` = fecha, solo para pruebas.
     """
     import json
     from collections import defaultdict
 
-    hoy = time.localtime()
-    meses = [(a, m) for a in range(desde_anio, hoy.tm_year + 1)
+    a_hoy, m_hoy = hoy or (time.localtime().tm_year, time.localtime().tm_mon)
+    meses = [(a, m) for a in range(desde_anio, a_hoy + 1)
              for m in range(1, 13)
-             if not (a == hoy.tm_year and m > hoy.tm_mon)]
+             if not (a == a_hoy and m > m_hoy)]
+    recientes = set(meses[-meses_siempre:]) if meses_siempre else set()
+    inf = informe if informe is not None else {}
+    inf.update({'reusados': 0, 'bajados': [], 'cambios': [], 'polizas_futuras': 0,
+                'polizas_indice': 0, 'indice': ''})
 
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)
+    ruta_estado = (os.path.join(cache_dir, f'indice_{ses.iniciales}.json')
+                   if cache_dir else None)
+    estado_previo = None
+    if ruta_estado and os.path.isfile(ruta_estado):
+        with open(ruta_estado, encoding='utf-8') as f:
+            estado_previo = json.load(f)
+    estado, inf['indice'] = indice_actualizado(ses, estado_previo, hoy_fecha)
+    indice = estado['por_mes']
+    inf['polizas_indice'] = sum(len(v) for v in indice.values())
+    inf['polizas_futuras'] = sum(len(v) for k, v in indice.items()
+                                 if k > f'{a_hoy:04d}-{m_hoy:02d}')
 
-    movimientos = {}    # (anio, mes) -> {cuenta: {debe, haber}}
-    for i, (a, m) in enumerate(meses, start=1):
-        ruta = os.path.join(cache_dir, f'mov_{ses.iniciales}_{a}{m:02d}.json') if cache_dir else None
+    def _leer(ruta):
         if ruta and os.path.isfile(ruta):
             with open(ruta, encoding='utf-8') as f:
-                movimientos[(a, m)] = json.load(f)
-            if progreso:
-                progreso(i, len(meses), a, m, len(movimientos[(a, m)]), True)
-            continue
-        datos = extraer_movimientos_mes(ses, a, m)
-        movimientos[(a, m)] = datos
+                return json.load(f)
+        return None
+
+    def _escribir(ruta, datos):
         if ruta:
             with open(ruta, 'w', encoding='utf-8') as f:
                 json.dump(datos, f)
+
+    def _traer(etiqueta, esperado, bajar, previo, previo_idx, es_reciente):
+        """Baja, verifica contra el índice (un reintento) y anota el cambio."""
+        datos, numeros = bajar()
+        if numeros != esperado:
+            datos, numeros = bajar()
+        if numeros != esperado:
+            raise RuntimeError(
+                f'{ses.iniciales} {etiqueta}: se bajaron {len(numeros):,} pólizas y el índice '
+                f'de SAP dice {len(esperado):,}. Una página se truncó; no se continúa con '
+                f'datos parciales.')
+        motivo = ('nuevo' if previo is None else
+                  'sin índice en caché' if previo_idx is None else
+                  'cambió en SAP' if previo_idx != esperado else 'reciente')
+        inf['bajados'].append([etiqueta, motivo])
+        if previo is not None:
+            cuentas = _cambios_por_cuenta(previo, datos)
+            if cuentas:
+                inf['cambios'].append({
+                    'periodo': etiqueta, 'motivo': motivo,
+                    'polizas_nuevas': len(set(esperado) - set(previo_idx or [])),
+                    'polizas_quitadas': len(set(previo_idx or []) - set(esperado)),
+                    'delta_debe': round(sum(c[1] for c in cuentas), 2),
+                    'delta_haber': round(sum(c[2] for c in cuentas), 2),
+                    'cuentas': cuentas})
+        return datos, numeros
+
+    movimientos = {}    # (anio, mes) -> {cuenta: {debe, haber}}
+    for i, (a, m) in enumerate(meses, start=1):
+        etiqueta = f'{a:04d}-{m:02d}'
+        ruta = os.path.join(cache_dir, f'mov_{ses.iniciales}_{a}{m:02d}.json') if cache_dir else None
+        ruta_idx = os.path.join(cache_dir, f'idx_{ses.iniciales}_{a}{m:02d}.json') if cache_dir else None
+        previo, previo_idx = _leer(ruta), _leer(ruta_idx)
+        esperado = indice.get(etiqueta, [])
+        reciente = (a, m) in recientes
+        if previo is not None and previo_idx == esperado and not reciente:
+            movimientos[(a, m)] = previo
+            inf['reusados'] += 1
+            if progreso:
+                progreso(i, len(meses), a, m, len(previo), True)
+            continue
+        datos, numeros = _traer(etiqueta, esperado, lambda: polizas_mes(ses, a, m),
+                                previo, previo_idx, reciente)
+        movimientos[(a, m)] = datos
+        _escribir(ruta, datos)
+        _escribir(ruta_idx, numeros)
         if progreso:
             progreso(i, len(meses), a, m, len(datos), False)
 
     # Saldo de apertura: todo lo registrado ANTES del periodo extraído.
+    # También se verifica: una corrección a un año viejo cambia la apertura.
     apertura = {}
     if con_apertura:
         ruta_ap = (os.path.join(cache_dir, f'apertura_{ses.iniciales}_{desde_anio}.json')
                    if cache_dir else None)
-        if ruta_ap and os.path.isfile(ruta_ap):
-            with open(ruta_ap, encoding='utf-8') as f:
-                apertura = json.load(f)
+        ruta_ap_idx = (os.path.join(cache_dir, f'apertura_idx_{ses.iniciales}_{desde_anio}.json')
+                       if cache_dir else None)
+        esperado_ap = sorted(n for k, v in indice.items() if k < f'{desde_anio:04d}-01'
+                             for n in v)
+        previo, previo_idx = _leer(ruta_ap), _leer(ruta_ap_idx)
+        if previo is not None and previo_idx == esperado_ap:
+            apertura = previo
         else:
-            apertura = extraer_saldo_apertura(ses, desde_anio)
-            if ruta_ap:
-                with open(ruta_ap, 'w', encoding='utf-8') as f:
-                    json.dump(apertura, f)
+            apertura, numeros = _traer(f'apertura<{desde_anio}', esperado_ap,
+                                       lambda: polizas_apertura(ses, desde_anio),
+                                       previo, previo_idx, False)
+            _escribir(ruta_ap, apertura)
+            _escribir(ruta_ap_idx, numeros)
+
+    # El estado del índice se guarda AL FINAL: si la corrida se cae a la
+    # mitad, la siguiente vuelve a partir del índice anterior y no se salta
+    # los meses que no alcanzó a bajar.
+    if ruta_estado:
+        with open(ruta_estado, 'w', encoding='utf-8') as f:
+            json.dump(estado, f)
 
     # Saldo acumulado por cuenta a lo largo del tiempo.
     # Se recorre en orden cronológico ESTRICTO y arrastrando el saldo, porque

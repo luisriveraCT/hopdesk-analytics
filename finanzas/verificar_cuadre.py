@@ -23,10 +23,15 @@ Hace DOS pruebas, y la segunda es la que de verdad vale:
      calculan por caminos completamente distintos: el Estado de Resultados suma
      MOVIMIENTOS del mes; el Balance toma la ÚLTIMA POSICIÓN CONOCIDA de cada
      cuenta. Que coincidan al peso durante doce meses seguidos significa que la
-     clasificación, los signos, el saldo de apertura y la paginación están todos
-     bien a la vez. Es la prueba que atrapa el truncamiento silencioso de
-     descargas —el bug más peligroso de este proyecto— porque a una cuenta que
-     falta se le nota en el acumulado aunque el mes aislado parezca sano.
+     clasificación, los signos y el saldo de apertura están bien a la vez.
+
+     LO QUE ESTA PRUEBA NO VE: una póliza COMPLETA que falte o que llegue tarde.
+     Los dos lados salen de las mismas pólizas, así que si falta una (que está
+     balanceada) siguen cuadrando. Así pasó en diciembre de 2026: meses bajados
+     a medio mes y nunca refrescados, y aquí todo cuadraba. La completitud se
+     comprueba en otro lado, contra fuentes que no son nuestras pólizas: el
+     índice de pólizas de SAP en cada extracción (sap_b1.indice_polizas), el
+     saldo de hoy que calcula SAP y lo facturado contra lo contable (paso 9).
 
 CUÁNDO CORRERLO: después de cada extracción, y obligatoriamente antes de subir
 un snapshot a S3. Devuelve exit code 1 si algo no cuadra, para poder encadenarlo

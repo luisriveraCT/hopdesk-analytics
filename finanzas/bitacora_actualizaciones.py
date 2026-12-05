@@ -116,8 +116,31 @@ def _huella_periodo(filas: List[Dict]) -> Dict:
     detalle = sorted((f['codigo'], round(f.get('debe') or 0, 2),
                       round(f.get('haber') or 0, 2)) for f in filas)
     h = hashlib.sha256(json.dumps(detalle, separators=(',', ':')).encode()).hexdigest()[:16]
+    # El detalle por cuenta se guarda para poder decir QUÉ cuentas cambiaron,
+    # no solo cuánto: Luis quiere ver cuándo Contabilidad movió algo del pasado.
     return {'debe': round(debe, 2), 'haber': round(haber, 2),
-            'n_cuentas': len(filas), 'hash': h}
+            'n_cuentas': len(filas), 'hash': h,
+            'detalle': {c: [d, hb] for c, d, hb in detalle}}
+
+
+# Cuántas cuentas se anotan por evento (las de mayor movimiento). El total de
+# cuentas que cambiaron va aparte.
+CUENTAS_POR_EVENTO = 15
+
+
+def cuentas_que_cambiaron(antes: Optional[Dict], despues: Dict) -> Optional[List[List]]:
+    """[[cuenta, Δdebe, Δhaber]] de mayor a menor movimiento, o None si la
+    huella anterior no traía detalle (corridas de antes de este cambio)."""
+    if not antes or 'detalle' not in antes:
+        return None
+    a, d = antes['detalle'], despues.get('detalle', {})
+    out = []
+    for c in set(a) | set(d):
+        x, y = a.get(c, [0, 0]), d.get(c, [0, 0])
+        dd, dh = round(y[0] - x[0], 2), round(y[1] - x[1], 2)
+        if abs(dd) >= 0.01 or abs(dh) >= 0.01:
+            out.append([c, dd, dh])
+    return sorted(out, key=lambda z: -(abs(z[1]) + abs(z[2])))
 
 
 def huellas_de(empresa: str) -> Dict[str, Dict]:
@@ -184,11 +207,14 @@ def comparar(empresas: Optional[List[str]] = None, registrar: bool = True) -> Li
                 tipo = 'CORRECCION_POST_CIERRE'
             else:
                 tipo = 'AJUSTE_DE_CIERRE'
+            cuentas = cuentas_que_cambiaron(ant, h)
             eventos.append({
                 'fecha': ahora, 'empresa': emp, 'periodo': periodo, 'tipo': tipo,
                 'delta_debe': d_debe, 'delta_haber': d_haber,
                 'delta_cuentas': h['n_cuentas'] - ant['n_cuentas'],
                 'post_cierre': post,
+                'n_cuentas_cambiadas': None if cuentas is None else len(cuentas),
+                'cuentas': None if cuentas is None else cuentas[:CUENTAS_POR_EVENTO],
             })
 
     if registrar and eventos:

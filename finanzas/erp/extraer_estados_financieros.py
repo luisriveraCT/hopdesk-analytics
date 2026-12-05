@@ -137,11 +137,36 @@ def extraer_empresa(iniciales, desde_anio=2020, con_saldos=True):
             print(f'\r    [{barra}] {i:>3}/{total}  {a}-{m:02d}  {marca}  '
                   f'{n_ctas:>4} cuentas', end='', flush=True)
 
+        informe = {}
         saldos = sap_b1.extraer_saldos_por_mes(
-            ses, desde_anio=desde_anio, cache_dir=cache, progreso=progreso)
+            ses, desde_anio=desde_anio, cache_dir=cache, progreso=progreso,
+            informe=informe)
         print()
         print(f'  {len(saldos):,} renglones de saldo mensual por cuenta')
+        print(f'  índice de SAP: {informe["polizas_indice"]:,} pólizas · meses reusados '
+              f'(sin cambios en SAP): {informe["reusados"]} · bajados: {len(informe["bajados"])}')
+        for etiqueta, motivo in informe['bajados']:
+            if motivo == 'cambió en SAP':
+                print(f'    {etiqueta}: cambió en SAP')
+        for c in informe['cambios']:
+            print(f'    {c["periodo"]} ({c["motivo"]}): {len(c["cuentas"])} cuenta(s), '
+                  f'Δdebe {c["delta_debe"]:,.2f} · Δhaber {c["delta_haber"]:,.2f} · '
+                  f'+{c["polizas_nuevas"]}/−{c["polizas_quitadas"]} pólizas')
+        if informe['polizas_futuras']:
+            print(f'  AVISO: {informe["polizas_futuras"]:,} póliza(s) con fecha posterior al mes '
+                  f'en curso: están en SAP y no en estos saldos.')
         _guardar(f'saldos_{iniciales}.json', saldos)
+        # La completitud contra el saldo de hoy que calcula SAP. No detiene la
+        # extracción: lo revisa el paso 9 (verificar_datos) y lo deja dicho.
+        compl = sap_b1.comparar_con_saldo_actual(ses, cuentas, saldos)
+        compl['polizas_futuras'] = informe['polizas_futuras']
+        compl['cambios_en_sap'] = informe['cambios']
+        _guardar(f'extraccion_{iniciales}.json', compl)
+        if not compl['disponible']:
+            print(f'  completitud contra el saldo de SAP: no disponible ({compl["error"]})')
+        else:
+            print(f'  completitud contra el saldo de SAP: {compl["cuentas_revisadas"]} cuentas de '
+                  f'activo y pasivo, {len(compl["difieren"])} no coinciden')
         return cuentas, saldos
 
 
