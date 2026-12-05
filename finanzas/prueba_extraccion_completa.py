@@ -109,7 +109,11 @@ class SAP:
         if endpoint == 'ChartOfAccounts':
             if self.saldo_actual is None:
                 raise RuntimeError('-3000 sin permiso')
-            return [{'Code': c, 'CurrentBalance': self.signo * v}
+            # como el servidor real: CurrentBalance no existe (HTTP 400)
+            if 'Balance' not in (select or []) or 'CurrentBalance' in (select or []):
+                raise PermissionError("ChartOfAccounts: HTTP 400 — Property "
+                                      "'CurrentBalance' of 'ChartOfAccount' is invalid")
+            return [{'Code': c, 'Balance': self.signo * v}
                     for c, v in self.saldo_actual.items()]
         assert filtro is not None, 'el índice ya no se baja sin filtro'
         assert not filtro.startswith('JdtNum gt '), 'el incremental va por llave'

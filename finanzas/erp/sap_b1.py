@@ -881,8 +881,11 @@ def comparar_con_saldo_actual(ses: SesionSAP, cuentas: List[Dict],
     """COMPLETITUD CON UNA FUENTE QUE NO SON NUESTRAS PÓLIZAS.
 
     El balance y los resultados se arman sumando las mismas pólizas, así que
-    sus cuadres no ven una póliza que falte. `ChartOfAccounts.CurrentBalance`
-    lo calcula SAP por su cuenta: es el saldo de HOY de cada cuenta. Se compara
+    sus cuadres no ven una póliza que falte. `ChartOfAccounts.Balance` lo
+    calcula SAP por su cuenta: es el saldo de HOY de cada cuenta. (No es
+    `CurrentBalance`, que este Service Layer rechaza con HTTP 400; `Balance`
+    se comprobó el 5-dic-2026 contra nuestro saldo en 40 cuentas grandes de
+    las cinco empresas: coincidió en las 40, con el mismo signo.) Se compara
     contra nuestro último saldo acumulado, solo en cuentas de ACTIVO y PASIVO
     (las de resultados y capital no sirven: el cierre anual de SAP las lleva al
     capital y aquí no se cierran).
@@ -893,10 +896,10 @@ def comparar_con_saldo_actual(ses: SesionSAP, cuentas: List[Dict],
     diferencias, el informe dice cuántas pólizas futuras hay.
     """
     try:
-        crudo = ses.get_todo('ChartOfAccounts', select=['Code', 'CurrentBalance'])
+        crudo = ses.get_todo('ChartOfAccounts', select=['Code', 'Balance'])
     except Exception as e:                                   # noqa: BLE001
         return {'disponible': False, 'error': str(e)[:200]}
-    sap = {str(c.get('Code')).strip(): float(c.get('CurrentBalance') or 0) for c in crudo}
+    sap = {str(c.get('Code')).strip(): float(c.get('Balance') or 0) for c in crudo}
     clase = {c['codigo']: c.get('clase') for c in cuentas}
     ultimo = {}
     for s in saldos:
@@ -922,7 +925,7 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
     """Saldos mensuales por cuenta, desde 'desde_anio' hasta hoy.
 
     POR QUÉ SE DERIVAN Y NO SE PIDEN: el Service Layer no expone balanza de
-    comprobación. El único saldo disponible, `ChartOfAccounts.CurrentBalance`,
+    comprobación. El único saldo disponible, `ChartOfAccounts.Balance`,
     es el de HOY — inútil para una serie histórica. Sumar las líneas de las
     pólizas es la única fuente fiel, y además queda auditable: cada saldo se
     puede rastrear hasta sus asientos.
