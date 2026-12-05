@@ -328,9 +328,13 @@ class PoliticaFinanciera:
     # facturan no es costo, y una cuenta de resultados con su nombre es
     # financiera. Misma validación mínima que reglas_costos.
     contrapartes_financiamiento: List[Dict] = field(default_factory=list)
+    # REGLAS DEL ESTADO DE FLUJO: a qué renglón va una cuenta de balance cuando
+    # las de fábrica no aciertan. Forma y validación en
+    # `finanzas/flujo_efectivo.py`. Vacía = solo las de fábrica.
+    reglas_flujo: List[Dict] = field(default_factory=list)
 
     def __post_init__(self):
-        for campo in ('reglas_costos', 'contrapartes_financiamiento'):
+        for campo in ('reglas_costos', 'contrapartes_financiamiento', 'reglas_flujo'):
             v = getattr(self, campo)
             if not isinstance(v, list) or not all(
                     isinstance(r, dict) and r.get('id') for r in v):

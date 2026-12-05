@@ -80,6 +80,12 @@ RUBROS: Dict[str, List[str]] = {
         'obligaciones con bancos', 'arrendamiento financiero',
         'bank loans', 'long term debt', 'notes payable', 'borrowings',
         'lease liabilities',
+        # Las líneas de crédito revolventes. Faltaban: las «Credilínea» de un
+        # banco cuelgan de «Otros Pasivos a Largo Plazo» y ninguna palabra de
+        # arriba las veía, así que 124.9 M de deuda de una empresa quedaban
+        # fuera de la deuda neta, del apalancamiento y del ROIC.
+        'credilinea', 'linea de credito', 'lineas de credito', 'credito revolvente',
+        'credito simple', 'prestamo quirografario', 'credit line', 'revolving credit',
     ],
     # Saldos con empresas del propio grupo. Tiene rubro propio para SACARLOS de
     # cuentas por cobrar y por pagar, no para lucirlos.
@@ -246,12 +252,32 @@ def rubro_de_cuenta(codigo: str, cuentas: Dict[str, Dict]) -> Optional[str]:
     sobre "cobrar" y "depreciacion acumulada" sobre "depreciacion".
     """
     cadena = _cadena_nombres(codigo, cuentas)
+    no_efectivo = not _puede_ser_efectivo(codigo, cuentas, cadena)
     for termino, rubro in _TERMINOS:
+        if rubro == 'efectivo' and no_efectivo:
+            continue
         patron = r'\b' + re.escape(termino) + r'\b'
         for nombre in cadena:
             if re.search(patron, nombre):
                 return rubro
     return None
+
+
+# Lo que el nombre de una cuenta dice y que la saca del efectivo aunque diga
+# «bancos»: «ISR Retenido por Bancos» es un pasivo de impuestos y
+# «Compensación ISR Ret. por Bancos» un impuesto a favor. Los dos entraban al
+# efectivo, y en un estado de flujo lo que cuenta es lo que se MUEVE.
+_NO_EFECTIVO = ('isr', 'iva', 'impuesto', 'impuestos', 'retenido', 'retencion',
+                'retenciones', 'compensacion', 'tax', 'withholding')
+
+
+def _puede_ser_efectivo(codigo: str, cuentas: Dict[str, Dict], cadena: List[str]) -> bool:
+    """El efectivo es un ACTIVO cuyo nombre propio no habla de impuestos."""
+    cta = cuentas.get(codigo) or {}
+    if cta.get('clase') not in (None, 'ACTIVO'):
+        return False
+    propio = cadena[0] if cadena else ''
+    return not any(re.search(r'\b' + t + r'\b', propio) for t in _NO_EFECTIVO)
 
 
 _TERMINOS_CIRC = sorted(
