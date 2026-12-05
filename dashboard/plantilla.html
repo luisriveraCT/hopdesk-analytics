@@ -2051,6 +2051,8 @@ const I18N = {
     'fz.fl.op':'Flujo de operación','fz.fl.inv':'Flujo de inversión','fz.fl.fin':'Flujo de financiamiento',
     'fz.fl.r.utilidad_neta':'Utilidad neta','fz.fl.r.dya':'más: depreciación y amortización',
     'fz.fl.r.cambiaria_deuda':'más: diferencia cambiaria de la deuda en dólares (no es efectivo)',
+    'fz.fl.r.mas_intereses':'más: intereses netos (se presentan en financiamiento)',
+    'fz.fl.r.intereses':'Intereses pagados y cobrados',
     'fz.fl.r.clientes':'Clientes','fz.fl.r.inventarios':'Inventarios','fz.fl.r.proveedores':'Proveedores',
     'fz.fl.r.impuestos':'Impuestos (IVA, ISR y demás)','fz.fl.r.otros_operativos':'Otras cuentas de la operación',
     'fz.fl.r.sin_clasificar':'Cuentas sin clasificar',
@@ -2058,7 +2060,7 @@ const I18N = {
     'fz.fl.r.deuda':'Deuda con costo','fz.fl.r.prestamos_grupo':'Préstamos entre empresas del grupo',
     'fz.fl.r.capital':'Capital y retiros',
     'fz.fl.delta':'Aumento (disminución) del efectivo','fz.fl.efini':'Efectivo al inicio','fz.fl.effin':'Efectivo al cierre',
-    'fz.fl.signo':'Lo que entra a caja va en positivo y lo que sale entre paréntesis. Cada renglón es el cambio de sus cuentas en el periodo, y la suma cuadra al peso con el cambio en caja y bancos.',
+    'fz.fl.signo':'Lo que entra a caja va en positivo y lo que sale entre paréntesis. Cada renglón es el cambio de sus cuentas en el periodo, y la suma cuadra al peso con el cambio en caja y bancos. Los intereses pagados y cobrados se presentan en financiamiento: la operación muestra lo que genera el negocio antes de cómo se financia.',
     'fz.fl.nocuadra':'No cuadra con el cambio en caja por',
     'fz.fl.sin':'Cuentas sin clasificar: {c}. Hace falta una regla.',
     'fz.activo':'Activo','fz.pasivo':'Pasivo',
@@ -2667,6 +2669,8 @@ const I18N = {
     'fz.fl.op':'Operating cash flow','fz.fl.inv':'Investing cash flow','fz.fl.fin':'Financing cash flow',
     'fz.fl.r.utilidad_neta':'Net income','fz.fl.r.dya':'plus: depreciation and amortization',
     'fz.fl.r.cambiaria_deuda':'plus: exchange difference on dollar debt (not cash)',
+    'fz.fl.r.mas_intereses':'plus: net interest (shown in financing)',
+    'fz.fl.r.intereses':'Interest paid and received',
     'fz.fl.r.clientes':'Customers','fz.fl.r.inventarios':'Inventories','fz.fl.r.proveedores':'Suppliers',
     'fz.fl.r.impuestos':'Taxes (VAT, income tax and other)','fz.fl.r.otros_operativos':'Other operating accounts',
     'fz.fl.r.sin_clasificar':'Unclassified accounts',
@@ -2674,7 +2678,7 @@ const I18N = {
     'fz.fl.r.deuda':'Interest-bearing debt','fz.fl.r.prestamos_grupo':'Loans between group companies',
     'fz.fl.r.capital':'Equity and withdrawals',
     'fz.fl.delta':'Increase (decrease) in cash','fz.fl.efini':'Cash at beginning','fz.fl.effin':'Cash at end',
-    'fz.fl.signo':'Cash coming in is positive and cash going out is in parentheses. Each line is the change in its accounts over the period, and the total ties to the peso with the change in cash and banks.',
+    'fz.fl.signo':'Cash coming in is positive and cash going out is in parentheses. Each line is the change in its accounts over the period, and the total ties to the peso with the change in cash and banks. Interest paid and received is shown in financing: operations show what the business generates before how it is financed.',
     'fz.fl.nocuadra':'Does not tie to the change in cash by',
     'fz.fl.sin':'Unclassified accounts: {c}. A rule is needed.',
     'fz.activo':'Assets','fz.pasivo':'Liabilities',
@@ -6778,10 +6782,10 @@ function fzTablaResultados(ini, per, perPrev, r, p){
    cambio del periodo. El Grupo y la suma simple usan el mismo estado: el
    efectivo del grupo es la suma del de sus empresas. */
 const FZ_FLUJO = [
-  ['fz.fl.op', 'operacion', ['utilidad_neta', 'dya', 'cambiaria_deuda', 'clientes', 'inventarios',
+  ['fz.fl.op', 'operacion', ['utilidad_neta', 'dya', 'cambiaria_deuda', 'mas_intereses', 'clientes', 'inventarios',
                              'proveedores', 'impuestos', 'otros_operativos', 'sin_clasificar']],
   ['fz.fl.inv', 'inversion', ['activo_fijo', 'tesoreria']],
-  ['fz.fl.fin', 'financiamiento', ['deuda', 'prestamos_grupo', 'capital']],
+  ['fz.fl.fin', 'financiamiento', ['deuda', 'prestamos_grupo', 'intereses', 'capital']],
 ];
 function fzFlujoAgregado(ini, meses){
   const est = (FINANZAS.flujo || {})[ini === '__GRUPO__' ? '__CONSOL__' : ini];

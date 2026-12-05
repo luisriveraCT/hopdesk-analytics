@@ -21,10 +21,12 @@ LOS RENGLONES
 -------------
 Operación     utilidad neta + D&A (del Estado de Resultados)
               + diferencia cambiaria de la deuda en dólares (no es efectivo)
+              + intereses netos (se presentan en financiamiento)
               ± Δ clientes, inventarios, proveedores, impuestos, otros operativos
 Inversión     activo fijo (compras netas de bajas, obras en proceso e
               intangibles) · inversiones de tesorería
-Financiamiento deuda con costo · préstamos entre empresas del grupo · capital
+Financiamiento deuda con costo · préstamos entre empresas del grupo ·
+              intereses pagados y cobrados · capital
 
   · La D&A se suma de vuelta con la del Estado de Resultados; lo que la
     depreciación acumulada se mueva de más o de menos (bajas, ajustes) va al
@@ -65,18 +67,19 @@ DATOS_ERP = os.path.join(AQUI, 'datos_erp')
 
 RENGLONES = (
     ('operacion', 'utilidad_neta'), ('operacion', 'dya'),
-    ('operacion', 'cambiaria_deuda'), ('operacion', 'clientes'),
+    ('operacion', 'cambiaria_deuda'), ('operacion', 'mas_intereses'), ('operacion', 'clientes'),
     ('operacion', 'inventarios'), ('operacion', 'proveedores'),
     ('operacion', 'impuestos'), ('operacion', 'otros_operativos'),
     ('operacion', 'sin_clasificar'),
     ('inversion', 'activo_fijo'), ('inversion', 'tesoreria'),
     ('financiamiento', 'deuda'), ('financiamiento', 'prestamos_grupo'),
-    ('financiamiento', 'capital'),
+    ('financiamiento', 'intereses'), ('financiamiento', 'capital'),
 )
 SECCION = dict((r, s) for s, r in RENGLONES)
 # A qué renglón puede mandar una regla una cuenta de balance ('efectivo' la
 # saca de los renglones: es lo que el estado explica).
-DESTINOS = {r for _, r in RENGLONES if r not in ('utilidad_neta', 'dya', 'cambiaria_deuda')}
+DESTINOS = {r for _, r in RENGLONES
+            if r not in ('utilidad_neta', 'dya', 'cambiaria_deuda', 'mas_intereses', 'intereses')}
 DESTINOS |= {'efectivo', 'dep_acumulada'}
 
 _IMPUESTOS = ('iva', 'isr', 'ieps', 'impuesto', 'impuestos', 'retenido', 'retenidos',
@@ -101,6 +104,14 @@ _INTANGIBLES = ('programas de computo', 'licencias', 'software', 'intangible',
 _AMORTIZACION = ('amortizacion', 'amortizaciones', 'amortization')
 _CAMBIARIA = ('tipo de cambio', 'cambiaria', 'cambiarias', 'diferencia en cambios',
               'exchange')
+# LOS INTERESES VAN EN FINANCIAMIENTO (decisión del 5-dic-2026): la operación
+# tiene que decir cuánto efectivo genera el negocio ANTES de cómo se financia;
+# con una empresa muy endeudada, dejar sus intereses en la operación esconde
+# justo eso. Se mueven los NETOS —pagados y cobrados—: los de los préstamos
+# entre empresas son un pago en una y un cobro en otra, y solo así se anulan
+# en el Grupo. Los moratorios se quedan: son un recargo, no costo de financiarse.
+_INTERES = ('interes', 'intereses', 'interest')
+_NO_INTERES = ('moratorio', 'moratorios', 'late')
 
 
 class ErrorReglaFlujo(ValueError):
@@ -260,6 +271,9 @@ def estado_empresa(empresa, cuentas, saldos, ic_codigos=(), reglas=(), tc=None,
     cambiarias = {c for c in resultados if cuentas[c].get('clase') == 'FINANCIERO'
                   and _hay(_CAMBIARIA, _norm(cuentas[c].get('nombre', '')))}
     deuda_usd = {c for c, r in renglon.items() if r == 'deuda' and es_usd(cuentas[c]['nombre'])}
+    intereses = {c for c in resultados if cuentas[c].get('clase') == 'FINANCIERO'
+                 and _hay(_INTERES, _norm(cuentas[c].get('nombre', '')))
+                 and not _hay(_NO_INTERES, _norm(cuentas[c].get('nombre', '')))}
     mov = defaultdict(lambda: defaultdict(float))       # periodo → cuenta → debe−haber
     saldo_fin = defaultdict(dict)                        # cuenta → periodo → saldo
     for s in saldos:
@@ -297,6 +311,9 @@ def estado_empresa(empresa, cuentas, saldos, ic_codigos=(), reglas=(), tc=None,
             if r == 'sin_clasificar' and abs(v) >= 0.005:
                 sin.append(c)
         f['activo_fijo'] -= dya              # la D&A ya se sumó en operación
+        neto_intereses = sum(v for c, v in m.items() if c in intereses)    # + = gasto
+        f['mas_intereses'] = neto_intereses
+        f['intereses'] = -neto_intereses
         # La revaluación de la deuda en dólares: de financiamiento a operación.
         q = _anterior(p)
         if tc and p in tc and q in tc and deuda_usd:

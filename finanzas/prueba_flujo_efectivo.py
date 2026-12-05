@@ -56,7 +56,10 @@ CATALOGO = [
     _c('4', 'Ingresos', acum=True), _c('41', 'Servicios', '4'),
     _c('6', 'Gastos', acum=True), _c('61', 'Gastos de Operacion', '6'),
     _c('62', 'Depreciacion Equipo de Transporte', '6'),
+    _c('63', 'Recargos e Intereses SAT', '6'),
     _c('7', 'Financieros', acum=True), _c('71', 'Perdida por Tipo de Cambio', '7'),
+    _c('73', 'Intereses Pagados', '7'), _c('74', 'Intereses Cobrados', '7'),
+    _c('75', 'Intereses Moratorios', '7'),
 ]
 
 
@@ -173,6 +176,22 @@ def prueba_cambiaria_deuda():
     # deuda en pesos no se revalúa
     mxp = [('2030-01', {'1111': 100.0, '252': -100.0}), ('2030-02', {'71': 10.0, '252': -10.0})]
     assert fe.estado_empresa('AA', cu, _movs(mxp), set(), (), tc)['2030-02']['cambiaria_deuda'] == 0
+
+
+def prueba_intereses_en_financiamiento():
+    cu = _cuentas()
+    mes = {'73': 10.0, '74': -4.0, '75': 1.0, '63': 2.0, '1111': -9.0}
+    f = fe.estado_empresa('AA', cu, _movs([('2030-01', mes)]))['2030-01']
+    assert f['utilidad_neta'] == -9.0
+    assert f['mas_intereses'] == 6.0 and f['intereses'] == -6.0
+    assert f['operacion'] == -3.0, 'el moratorio y el gasto (no financiero) se quedan'
+    assert f['financiamiento'] == -6.0 and f['delta_efectivo'] == -9.0 and f['residuo'] == 0
+    # entre empresas: lo que una paga y la otra cobra se anula en el Grupo
+    a = fe.estado_empresa('AA', cu, _movs([('2030-01', {'73': 5.0, '1111': -5.0})]))
+    b = fe.estado_empresa('BB', cu, _movs([('2030-01', {'74': -5.0, '1111': 5.0})], 'BB'))
+    g = fe.estado_grupo({'AA': a, 'BB': b})['2030-01']
+    assert a['2030-01']['operacion'] == 0.0 and b['2030-01']['operacion'] == 0.0
+    assert g['intereses'] == 0.0 and g['mas_intereses'] == 0.0 and g['residuo'] == 0
 
 
 def prueba_tipo_de_cambio():
@@ -308,7 +327,8 @@ def prueba_paso_9_y_indicador():
 
 def correr():
     casos = [prueba_clasificar, prueba_cuadra_y_operacion_es_caja, prueba_cambiaria_deuda,
-             prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador]
+             prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador,
+             prueba_intereses_en_financiamiento]
     fallos = 0
     for p in casos:
         try:
