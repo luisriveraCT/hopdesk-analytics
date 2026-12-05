@@ -77,10 +77,33 @@ class SAP:
         self.signo = signo
         self.indices_completos = 0       # cuántas veces se pidió el índice completo
         self.incrementales = 0
+        self.perder = {}                  # {JdtNum: veces que el índice no lo trae}
+        self.maximo_extra = 0             # SAP dice tener un número más alto
+        self.repetir = False              # el índice trae un número dos veces
 
     def contar(self, endpoint, filtro=None):
-        assert filtro is None, 'el conteo con filtro no es fiable en este servidor'
-        return len(self.polizas)
+        raise AssertionError('el conteo de pólizas no da el total en este servidor')
+
+    def get_por_llave(self, endpoint, llave, select, desde=None, pagina=500):
+        if desde is None:
+            self.indices_completos += 1
+        else:
+            self.incrementales += 1
+        out = []
+        for p in sorted(self.polizas, key=lambda x: x['JdtNum']):
+            n = p['JdtNum']
+            if desde is not None and n <= desde:
+                continue
+            if self.perder.get(n):
+                self.perder[n] -= 1
+                continue
+            out.append({'JdtNum': n, 'ReferenceDate': p['ReferenceDate']})
+        if self.repetir and out:
+            out.append(dict(out[-1]))
+        return out
+
+    def maximo(self, endpoint, llave):
+        return max(p['JdtNum'] for p in self.polizas) + self.maximo_extra
 
     def get_todo(self, endpoint, select=None, filtro=None, orderby=None, **k):
         if endpoint == 'ChartOfAccounts':
@@ -88,15 +111,8 @@ class SAP:
                 raise RuntimeError('-3000 sin permiso')
             return [{'Code': c, 'CurrentBalance': self.signo * v}
                     for c, v in self.saldo_actual.items()]
-        if filtro is None:                                   # el índice completo
-            self.indices_completos += 1
-            return [{'JdtNum': p['JdtNum'], 'ReferenceDate': p['ReferenceDate']}
-                    for p in sorted(self.polizas, key=lambda x: x['JdtNum'])]
-        if filtro.startswith('JdtNum gt '):                  # el incremental
-            self.incrementales += 1
-            n = int(filtro.split()[-1])
-            return [{'JdtNum': p['JdtNum'], 'ReferenceDate': p['ReferenceDate']}
-                    for p in sorted(self.polizas, key=lambda x: x['JdtNum']) if p['JdtNum'] > n]
+        assert filtro is not None, 'el índice ya no se baja sin filtro'
+        assert not filtro.startswith('JdtNum gt '), 'el incremental va por llave'
         fechas = [x.split("'")[1] for x in filtro.split(' and ')]
         if ' lt ' in filtro:
             sel = [p for p in self.polizas if p['ReferenceDate'] < fechas[0]]
@@ -282,18 +298,41 @@ def prueba_indice_incremental():
         _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=1))
         assert inf['indice'] == 'incremental' and sap.indices_completos == 1, inf['indice']
         assert '2021-02' in sap.bajadas and ['2021-02', 'cambió en SAP'] in inf['bajados']
-        # Algo se BORRÓ (el supuesto se rompió): el conteo no cuadra y se baja
-        # el índice completo, que encuentra el mes que cambió.
-        sap.polizas = [p for p in sap.polizas if p['JdtNum'] != 6]       # la de marzo
-        sap.bajadas.clear()
-        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=2))
-        assert inf['indice'] == 'completo (el conteo no cuadró)', inf['indice']
-        assert '2021-03' in sap.bajadas and ['2021-03', 'cambió en SAP'] in inf['bajados']
+        # Lo nuevo que no llega al número máximo de SAP: se cortó, no se sigue.
+        sap.maximo_extra = 1
+        try:
+            _correr(sap, cache, FECHA + dt.timedelta(days=2))
+            raise AssertionError('debió detenerse: no llegó al máximo')
+        except RuntimeError as e:
+            assert 'se cortó' in str(e), e
+        sap.maximo_extra = 0
         # Una corrida incremental en medio NO reinicia la semana: el completo
-        # semanal se cuenta desde el último completo (día 2), no desde el día 5.
+        # semanal se cuenta desde el último completo (día 0), no desde el día 5.
         _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=5))
         assert inf['indice'] == 'incremental', inf['indice']
-        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=9))
+        # El completo semanal: una página que una vez no trae un número ya visto
+        # se vuelve a pedir y pasa.
+        sap.perder = {5: 1}
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=7))
+        assert inf['indice'] == 'completo (semanal)', inf['indice']
+        assert sap.perder == {5: 0}
+        # Un número ya visto que NO vuelve (o algo se borró en SAP): se detiene.
+        sap.perder = {6: 5}
+        try:
+            _correr(sap, cache, FECHA + dt.timedelta(days=14))
+            raise AssertionError('debió detenerse: falta una póliza ya vista')
+        except RuntimeError as e:
+            assert 'ya no aparecen' in str(e) and '6' in str(e), e
+        sap.perder = {}
+        # Números repetidos: tampoco se sigue.
+        sap.repetir = True
+        try:
+            _correr(sap, cache, FECHA + dt.timedelta(days=14))
+            raise AssertionError('debió detenerse: números repetidos')
+        except RuntimeError as e:
+            assert 'repetidos' in str(e), e
+        sap.repetir = False
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=14))
         assert inf['indice'] == 'completo (semanal)', inf['indice']
         # Si la corrida se cae a la mitad, el estado del índice NO avanza: la
         # siguiente no se salta lo que no se alcanzó a bajar.
@@ -315,10 +354,65 @@ def prueba_indice_incremental():
         shutil.rmtree(cache)
 
 
+def prueba_paginacion_por_llave():
+    """Los métodos reales de la sesión, contra una capa HTTP falsa."""
+    class Resp:
+        def __init__(self, v, code=200):
+            self.status_code, self._v, self.text = code, v, ''
+
+        def json(self):
+            return {'value': self._v}
+    nums = list(range(1, 1301))
+    pedidas = []
+
+    def get(url, params=None, headers=None):
+        pedidas.append(dict(params or {}))
+        if url.endswith('/$count'):             # lo que da el servidor real: basura
+            r = Resp([])
+            r.text = '387'
+            return r
+        p = params or {}
+        if p.get('$orderby') == 'JdtNum desc':
+            return Resp([{'JdtNum': max(nums)}])
+        if 'JdtNum gt' in p.get('$filter', ''):
+            ult = int(p['$filter'].split()[-1])
+            resto = [n for n in nums if n > ult]
+            corte = 137 if ult < 0 else p['$top']          # la primera llega corta
+            return Resp([{'JdtNum': n, 'ReferenceDate': '2021-01-01'} for n in resto[:corte]])
+        return Resp([{'JdtNum': n} for n in nums[p.get('$skip', 0):p.get('$skip', 0) + 500]])
+    ses = object.__new__(sap_b1.SesionSAP)
+    ses.config = {'url': 'http://sap'}
+    ses._get = get
+    filas = ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum', 'ReferenceDate'])
+    assert [f['JdtNum'] for f in filas] == nums, 'una página corta no debe detenerla'
+    assert all(p.get('$top') == 500 and p.get('$orderby') == 'JdtNum' for p in pedidas)
+    assert ses.maximo('JournalEntries', 'JdtNum') == 1300
+    assert [f['JdtNum'] for f in ses.get_por_llave(
+        'JournalEntries', 'JdtNum', ['JdtNum'], desde=1290)] == list(range(1291, 1301))
+    # get_todo sin filtro sobre pólizas: ya no compara contra /$count
+    assert len(ses.get_todo('JournalEntries', select=['JdtNum'])) == 1300
+    # números que no avanzan: no se puede seguir por llave
+    ses._get = lambda url, params=None, headers=None: Resp([{'JdtNum': 5}])
+    try:
+        ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum'], desde=10)
+        raise AssertionError('debió detenerse')
+    except RuntimeError as e:
+        assert 'no son mayores' in str(e)
+    ses._get = lambda url, params=None, headers=None: Resp([], 401)
+    for f in (lambda: ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum']),
+              lambda: ses.maximo('JournalEntries', 'JdtNum')):
+        try:
+            f()
+            raise AssertionError('debió fallar el HTTP')
+        except PermissionError:
+            pass
+
+
 def correr() -> bool:
     casos = [prueba_corridas_y_mes_viejo, prueba_truncamiento, prueba_apertura_cambia,
              prueba_completitud_saldo_sap, prueba_bitacora_dice_cuentas,
-             prueba_facturado_contra_ingresos, prueba_indice_incremental]
+             prueba_facturado_contra_ingresos, prueba_indice_incremental,
+             prueba_paginacion_por_llave]
     fallos = 0
     for p in casos:
         try:

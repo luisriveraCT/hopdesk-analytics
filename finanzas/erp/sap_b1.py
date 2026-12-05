@@ -264,6 +264,46 @@ class SesionSAP:
         except Exception:
             return None
 
+    def get_por_llave(self, endpoint: str, llave: str, select: List[str],
+                      desde: Optional[int] = None, pagina: int = 500) -> List[Dict]:
+        """Todas las filas con `llave` > `desde`, pidiendo de a una página
+        por LLAVE (`llave gt <último>`, en orden) hasta que una venga VACÍA.
+
+        No depende de /$count —que en JournalEntries de este Service Layer no
+        da el total— ni de $skip: una página que llegue corta no detiene la
+        descarga, solo la vacía. El control de que llegó al final lo hace quien
+        llama, contra `maximo()`."""
+        url = f'{self.config["url"]}/{endpoint}'
+        headers = {'Prefer': f'odata.maxpagesize={pagina}'}
+        filas: List[Dict] = []
+        ultimo = -1 if desde is None else int(desde)
+        while True:
+            r = self._get(url, params={'$select': ','.join(select),
+                                       '$filter': f'{llave} gt {ultimo}',
+                                       '$orderby': llave, '$top': pagina}, headers=headers)
+            if r.status_code != 200:
+                raise PermissionError(f'{endpoint}: HTTP {r.status_code} — {_mensaje_error(r)}')
+            lote = r.json().get('value', [])
+            if not lote:
+                return filas
+            nums = [int(x[llave]) for x in lote]
+            if min(nums) <= ultimo:
+                raise RuntimeError(f'{endpoint}: la página después de {ultimo} trajo números '
+                                   f'que no son mayores; no se puede seguir por llave.')
+            filas.extend(lote)
+            ultimo = max(nums)
+            if len(filas) > 5_000_000:
+                raise RuntimeError(f'{endpoint}: demasiadas filas, posible bucle')
+
+    def maximo(self, endpoint: str, llave: str) -> Optional[int]:
+        """El valor más alto de `llave` ($orderby desc, $top 1), o None."""
+        r = self._get(f'{self.config["url"]}/{endpoint}',
+                      params={'$select': llave, '$orderby': f'{llave} desc', '$top': 1})
+        if r.status_code != 200:
+            raise PermissionError(f'{endpoint}: HTTP {r.status_code} — {_mensaje_error(r)}')
+        v = r.json().get('value', [])
+        return int(v[0][llave]) if v else None
+
     def get_todo(self, endpoint: str, select: Optional[List[str]] = None,
                  filtro: Optional[str] = None, orderby: Optional[str] = None,
                  pagina: int = 500, max_filas: Optional[int] = None,
@@ -314,20 +354,25 @@ class SesionSAP:
             if skip > 2_000_000:
                 raise RuntimeError(f'{endpoint}: demasiadas filas, posible bucle')
 
-        # Comprobación de integridad SOLO en descargas sin filtro.
-        # Se midió contra este servidor: /$count es correcto sin filtro
-        # (ChartOfAccounts -> 337, exacto), pero con $filter devuelve basura
-        # (JournalEntries de un mes con 138 filas reales reportó 2). Aplicarlo
-        # ahí tumbaba descargas buenas. La integridad de las consultas
-        # filtradas ya la garantiza la paginación por $skip, que solo se
-        # detiene cuando una página viene incompleta.
-        if verificar_total and not max_filas and not filtro:
+        # Comprobación de integridad SOLO en descargas sin filtro, y no en
+        # pólizas. Se midió contra este servidor: /$count es correcto sin
+        # filtro en el catálogo (ChartOfAccounts -> 337, exacto) y en las
+        # facturas, pero con $filter devuelve basura (un mes con 138 pólizas
+        # reportó 2), y en JournalEntries TAMPOCO sin filtro: el 4-dic-2026
+        # reportó 387 pólizas en una empresa que tiene 221,998. Las pólizas se
+        # bajan por llave y se controlan contra el número máximo (ver
+        # indice_polizas), no con este conteo.
+        if verificar_total and not max_filas and not filtro and endpoint not in SIN_CONTEO:
             total = self.contar(endpoint)
             if total and total > 0 and total != len(filas):
                 raise RuntimeError(
                     f'{endpoint}: descarga incompleta — se bajaron {len(filas):,} filas pero '
                     f'el servidor reporta {total:,}. No se continúa con datos parciales.')
         return filas
+
+
+# Endpoints cuyo /$count NO da el total en este Service Layer (medido).
+SIN_CONTEO = {'JournalEntries'}
 
 
 def _mensaje_error(r) -> str:
@@ -713,19 +758,52 @@ def extraer_movimientos_mes(ses: SesionSAP, anio: int, mes: int) -> Dict[str, Di
 # resultados salen de las mismas pólizas.
 #
 # En cada corrida se baja el ÍNDICE de todas las pólizas —solo número y
-# fecha, sin importes—, que es barato y, como va SIN filtro, el servidor sí lo
-# puede contar (/$count con filtro no sirve en este Service Layer). Un mes
-# cuyo conjunto de pólizas no sea el que tiene la caché se vuelve a bajar.
+# fecha, sin importes—, que es barato. Se baja POR LLAVE (número mayor al
+# último visto) hasta una página vacía, y se controla sin /$count —que en
+# pólizas no da el total en este Service Layer—: el último número tiene que
+# ser el máximo que reporta SAP, sin repetidos, y ningún número que ya estaba
+# puede faltar. Un mes cuyo conjunto de pólizas no sea el que tiene la caché
+# se vuelve a bajar.
 # Una póliza contabilizada no cambia de importe en SAP: se cancela con otra.
 # Por eso el conjunto de números basta para saber si el mes cambió.
 #
 # Y lo que se baja se verifica contra el índice: si el mes trae menos pólizas
 # de las que el índice dice, una página se truncó y no se sigue.
-def indice_polizas(ses: SesionSAP) -> Dict[str, List[int]]:
-    """{'AAAA-MM': [números de póliza]} de TODAS las pólizas de la empresa."""
+def _controlar(ses: SesionSAP, nums: List[int], piso: int = 0) -> int:
+    """Que lo bajado por llave llegue hasta el número máximo de SAP y no traiga
+    repetidos. Devuelve el máximo."""
+    if len(set(nums)) != len(nums):
+        raise RuntimeError('índice de pólizas: vinieron números repetidos; no se sigue.')
+    maximo = ses.maximo('JournalEntries', 'JdtNum')
+    tope = max(nums) if nums else piso
+    if maximo is not None and tope != maximo:
+        raise RuntimeError(f'índice de pólizas: se llegó al número {tope:,} pero el último de '
+                           f'SAP es {maximo:,}; la descarga se cortó. No se sigue.')
+    return tope
+
+
+def indice_polizas(ses: SesionSAP, previo: Optional[Dict[str, List[int]]] = None
+                   ) -> Dict[str, List[int]]:
+    """{'AAAA-MM': [números de póliza]} de TODAS las pólizas de la empresa.
+
+    Por llave hasta una página vacía, con dos controles independientes del
+    conteo: el último número es el máximo de SAP, y ningún número del índice
+    anterior falta (una póliza contabilizada no se borra en SAP: si falta, la
+    página vino incompleta). Ante un faltante se intenta una vez más."""
     from collections import defaultdict
-    filas = ses.get_todo('JournalEntries', select=['JdtNum', 'ReferenceDate'],
-                         orderby='JdtNum')
+    vistos_antes = {n for v in (previo or {}).values() for n in v}
+    for intento in (1, 2):
+        filas = ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum', 'ReferenceDate'])
+        nums = [int(p['JdtNum']) for p in filas]
+        _controlar(ses, nums)
+        faltan = sorted(vistos_antes - set(nums))
+        if not faltan:
+            break
+        if intento == 2:
+            raise RuntimeError(
+                f'índice de pólizas: {len(faltan):,} número(s) que ya estaban ya no aparecen '
+                f'(p. ej. {", ".join(str(x) for x in faltan[:5])}). En SAP una póliza no se '
+                f'borra: o la descarga vino incompleta o algo cambió en SAP. No se sigue.')
     idx = defaultdict(list)
     for p in filas:
         idx[(p.get('ReferenceDate') or '')[:7]].append(int(p['JdtNum']))
@@ -737,10 +815,9 @@ def indice_polizas(ses: SesionSAP) -> Dict[str, List[int]]:
 # ni se borra: cualquier cambio, aunque sea de un mes de hace años, entra como
 # una póliza NUEVA con número (JdtNum) mayor que todas las anteriores. Así que
 # basta pedir las pólizas con número mayor al último visto. Y para no confiar
-# a ciegas en eso, el total se comprueba contra /$count SIN filtro (el único
-# conteo fiable aquí): tiene que dar lo anterior más lo nuevo. Si no da —algo
-# se borró o se truncó—, o si el índice completo tiene más de una semana, se
-# baja el índice completo.
+# a ciegas en eso, lo nuevo se controla contra el número máximo de SAP, y una
+# vez por semana se baja el índice completo, que además comprueba que no falte
+# ningún número de los ya vistos.
 DIAS_INDICE_COMPLETO = 7
 
 
@@ -749,13 +826,12 @@ def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None,
     """(estado nuevo del índice, cómo se obtuvo).
 
     estado = {'por_mes': {'AAAA-MM': [JdtNum]}, 'max_jdt', 'total', 'completo_en'}.
-    Cómo: 'completo (primera vez)' | 'completo (semanal)' | 'completo (el conteo
-    no cuadró)' | 'incremental'."""
+    Cómo: 'completo (primera vez)' | 'completo (semanal)' | 'incremental'."""
     import datetime as _dt
     hoy_fecha = hoy_fecha or _dt.date.today()
 
     def completo(motivo):
-        por_mes = indice_polizas(ses)
+        por_mes = indice_polizas(ses, (estado or {}).get('por_mes'))
         todos = [n for v in por_mes.values() for n in v]
         return ({'por_mes': por_mes, 'max_jdt': max(todos) if todos else 0,
                  'total': len(todos), 'completo_en': hoy_fecha.isoformat()},
@@ -765,11 +841,10 @@ def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None,
         return completo('primera vez')
     if (hoy_fecha - _dt.date.fromisoformat(estado['completo_en'])).days >= dias_completo:
         return completo('semanal')
-    nuevas = ses.get_todo('JournalEntries', select=['JdtNum', 'ReferenceDate'],
-                          filtro=f'JdtNum gt {int(estado["max_jdt"])}', orderby='JdtNum')
-    total = ses.contar('JournalEntries')
-    if total is None or total != estado['total'] + len(nuevas):
-        return completo('el conteo no cuadró')
+    nuevas = ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum', 'ReferenceDate'],
+                               desde=int(estado['max_jdt']))
+    _controlar(ses, [int(p['JdtNum']) for p in nuevas], int(estado['max_jdt']))
+    total = estado['total'] + len(nuevas)
     por_mes = {k: list(v) for k, v in estado['por_mes'].items()}
     for p in nuevas:
         por_mes.setdefault((p.get('ReferenceDate') or '')[:7], []).append(int(p['JdtNum']))
