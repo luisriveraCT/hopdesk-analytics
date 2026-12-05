@@ -59,7 +59,7 @@ Cómo se escriben las piezas (entre comillas invertidas):
 | Netear intercompañía | Ver solo el negocio con terceros de una empresa | `fzNetear()` `#fzNeteo` |
 | Dirección | Cinco cifras, semáforo contra meta, tendencia de doce meses, comparación entre empresas | `kpConstruir()` `kpSemPintar()` `kpComparativo()` |
 | Indicadores | Todas las razones por familia, DuPont del ROE y costo de capital abierto | `tfConstruir()` `tfDupont()` `tfWacc()` |
-| Ventas y flujo | Ventas, su crecimiento contra el mismo periodo del año anterior, flujo de operación (EBITDA − impuestos − aumento del capital de trabajo) y flujo sobre ventas; en el mes, en doce meses y por cualquier periodicidad | `t:tf.fam.crecimiento` `finanzas/razones_financieras.py` `dashboard/exportar_kpis.py` |
+| Ventas y flujo | Ventas, su crecimiento contra el mismo periodo del año anterior, flujo de operación (la operación del estado de flujo de efectivo, cuadrado al peso con el cambio en caja y bancos) y flujo sobre ventas; en el mes, en doce meses y por cualquier periodicidad | `t:tf.fam.crecimiento` `finanzas/razones_financieras.py` `dashboard/exportar_kpis.py` |
 | Nombres de los indicadores en dos idiomas | Cada indicador trae su nombre en inglés y todas las pantallas lo toman de un solo lugar | `kpNombreInd()` |
 | Huecos honestos | Lo que no se puede calcular con honestidad no se muestra, y dice por qué | `kpAvisosDe()` `finanzas/razones_financieras.py` |
 | Rentabilidad por función | Margen bruto por función y antes de D&A, semáforo de confianza del costo, costo registrado contra inferido, partidas no recurrentes e intercompañía del Grupo por causa | `kpRentPintar()` `#kpRent` `t:rc.t` `finanzas/detective_costos.py` |

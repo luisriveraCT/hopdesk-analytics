@@ -363,17 +363,17 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
                                if ing is not None and ing_prev and ing_prev > 0 else None)
     # FLUJO DE OPERACIÓN, por el método indirecto simplificado:
     #
-    #     EBITDA − impuestos − aumento del capital de trabajo
+    # Es la sección de operación del ESTADO DE FLUJO (finanzas/flujo_efectivo):
+    # utilidad + D&A + diferencia cambiaria de la deuda en dólares ± cada
+    # cuenta de capital de trabajo, cuadrado al peso contra el Δ efectivo.
+    # Quien arma la fila la trae en `flujo_operacion_estado`; sin ella el
+    # indicador queda vacío.
     #
-    # Es el efectivo que deja la operación antes de invertir y de financiarse.
-    # Se arma con lo que ya está calculado; no hace falta la extracción de
-    # capex, que es lo que le falta al flujo LIBRE. Es una aproximación: los
-    # impuestos son los registrados, no los pagados, y el capital de trabajo es
-    # el operativo (cobrar + inventarios − pagar).
-    ctn_hoy, ctn_antes = _ctn(f), _ctn(fila_anterior or {})
-    r['flujo_operacion'] = (f['ebitda'] - f['impuestos'] - (ctn_hoy - ctn_antes)
-                            if None not in (f.get('ebitda'), f.get('impuestos'), ctn_hoy, ctn_antes)
-                            else None)
+    # Antes era EBITDA − impuestos − Δ(cobrar + inventarios − pagar): una
+    # aproximación que tomaba los impuestos registrados y no los pagados, y
+    # dejaba fuera el IVA, los anticipos y todo lo que no fuera esas tres
+    # cuentas. Se retiró al publicar el estado de flujo (RENT11).
+    r['flujo_operacion'] = f.get('flujo_operacion_estado')
     r['margen_flujo_operacion'] = _div(r['flujo_operacion'], ing) if ing and ing > 0 else None
 
     # --- Apalancamiento y solvencia -----------------------------------------
@@ -492,9 +492,7 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
         prev12 = ttm.get('ingresos_previos')
         r['crecimiento_ventas_ttm'] = (_div(ing12 - prev12, prev12)
                                        if ing12 is not None and prev12 and prev12 > 0 else None)
-        r['flujo_operacion_ttm'] = (ttm['ebitda'] - ttm['impuestos'] - ttm['delta_ctn']
-                                    if None not in (ttm.get('ebitda'), ttm.get('impuestos'),
-                                                    ttm.get('delta_ctn')) else None)
+        r['flujo_operacion_ttm'] = ttm.get('flujo_operacion_estado')
         r['margen_flujo_operacion_ttm'] = (_div(r['flujo_operacion_ttm'], ing12)
                                            if ing12 and ing12 > 0 else None)
     return r
@@ -543,7 +541,8 @@ def calcular_ttm(filas_derivadas, i):
     ventana = filas_derivadas[i - (PERIODOS_POR_ANIO - 1):i + 1]
     flujos = ('ingresos', 'ebitda', 'ebit', 'ebt', 'utilidad_neta', 'nopat',
               'costo_servicio', 'fcf', 'impuestos', 'depreciacion',
-              'gastos_financieros', 'costo_antes_dya', 'costo_alta')
+              'gastos_financieros', 'costo_antes_dya', 'costo_alta',
+              'flujo_operacion_estado')
     saldos = ('patrimonio', 'activos_totales', 'capital_invertido',
               'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
               'inventarios')

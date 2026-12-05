@@ -104,6 +104,8 @@ CAMPOS_DERIVADOS = (
     # su propio renglón, y el EBITDA sin ellos (ver mapeo_kpis.fila_financiera).
     'ingreso_no_recurrente', 'costo_no_recurrente', 'otros_ingresos_no_recurrentes',
     'ebitda_recurrente',
+    # La operación del estado de flujo (finanzas/flujo_efectivo).
+    'flujo_operacion_estado',
     # Intercompañía del Grupo (solo el consolidado los trae): lo eliminado y lo
     # que no empareja, por causa. Ver serie_consolidada.
     'ic_ventas_facturas', 'ic_compras_facturas', 'ic_eliminado',
@@ -306,6 +308,18 @@ def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
         'ic_desfase_facturas': ventas - compras,
         'ic_fuera_de_cuentas': compras - suma('costo_ic_cuentas'),
     }
+
+
+def poner_flujo_operacion(crudas, flujo):
+    """Pone en cada fila `flujo_operacion_estado` = la sección de operación
+    del estado de flujo de ese mes. La apertura y los meses sin estado quedan
+    sin ella (el indicador sale vacío, no en cero)."""
+    for clave, filas in crudas.items():
+        est = flujo.get('__CONSOL__' if clave == CLAVE_GRUPO else clave) or {}
+        for f in filas:
+            e = est.get(f.get('periodo'))
+            if e and not f.get('es_apertura'):
+                f['flujo_operacion_estado'] = e['operacion']
 
 
 # ---------------------------------------------------------------------------
@@ -680,7 +694,9 @@ FLUJOS_PERIODO = ('ingresos', 'costo_servicio', 'gastos_operacion',
                   'impuestos', 'utilidad_neta',
                   # costo por función: sin ellos el trimestre o el año no
                   # tendrían margen antes de D&A ni confianza del costo
-                  'costo_antes_dya', 'costo_alta')
+                  'costo_antes_dya', 'costo_alta',
+                  # la operación del estado de flujo (finanzas/flujo_efectivo)
+                  'flujo_operacion_estado')
 SALDOS_PERIODO = ('activo_circulante', 'activo_fijo', 'activos_totales',
                   'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
                   'efectivo', 'inventarios', 'pasivo_circulante',
@@ -840,6 +856,9 @@ def main():
     if cons:
         crudas[CLAVE_GRUPO] = cons
         print(f'  consolidado: {len(cons)} periodos')
+    # El flujo de operación de cada mes: la operación del estado de flujo que
+    # ya calculó exportar_finanzas (finanzas/flujo_efectivo).
+    poner_flujo_operacion(crudas, fin.get('flujo') or {})
 
     salida = {
         'cliente': cliente.nombre,
