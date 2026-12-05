@@ -44,6 +44,7 @@ CATALOGO = [
     _c('211', 'Proveedores Nacionales', '21'),
     _c('212', 'Acreedores Diversos', '21', True), _c('2121', 'Beta Dos Transportes', '212'),
     _c('213', 'ISR Retenido por Bancos', '21'),
+    _c('214', 'Banco Uno Cheques en Transito', '21'), _c('215', 'Sobregiro Bancos', '21'),
     _c('25', 'Otros Pasivos a Largo Plazo', '2', True), _c('251', 'Credilinea Banco USD', '25'),
     _c('252', 'Credilinea Banco MXP', '25'),
     _c('3', 'Capital Contable', acum=True), _c('31', 'Capital Social', '3'),
@@ -90,7 +91,8 @@ def prueba_clasificar():
                 '1131': 'prestamos_grupo', '1132': 'tesoreria', '1133': 'otros_operativos',
                 '1134': 'sin_clasificar', '1141': 'impuestos', '121': 'activo_fijo',
                 '122': 'dep_acumulada', '211': 'proveedores', '2121': 'prestamos_grupo',
-                '213': 'impuestos', '251': 'deuda', '252': 'deuda', '31': 'capital',
+                '213': 'impuestos', '214': 'sin_clasificar', '215': 'sin_clasificar',
+                '251': 'deuda', '252': 'deuda', '31': 'capital',
                 '41': None, '61': None, '111': None}
     for c, r in esperado.items():
         got = fe.clasificar(c, cu, 'AA', {'1131', '2121'})
@@ -171,7 +173,7 @@ def prueba_tipo_de_cambio():
                                            'fecha_registro': reg or f}
     docs = [d('2030-01-30', 17.25), d('2030-01-30', 17.25), d('2030-01-30', 17.30),
             d('2030-01-31', 19.72, reg='2030-03-02'),          # capturada tarde
-            d('2030-01-31', 99.0, mon='MXP'), d('2030-02-27', 17.17),
+            d('2030-01-31', 99.0, mon='MXP'), d('2030-02-20', 16.0), d('2030-02-27', 17.17),
             d('2030-02-27', 1.0)]
     assert fe.tipos_cambio_facturas(docs) == {'2030-01': 17.25, '2030-02': 17.17}
     # el FIX de Banxico, si está, manda; si no, el de las facturas, y se dice
@@ -221,7 +223,8 @@ def prueba_tipo_de_cambio():
 
 def prueba_grupo():
     cu = _cuentas()
-    a = fe.estado_empresa('AA', cu, _movs([('2030-01', {'1131': 100.0, '1111': -100.0})]),
+    a = fe.estado_empresa('AA', cu, _movs([('2030-01', {'1131': 100.0, '1111': -100.0,
+                                                         '1134': 1.0, '1133': -1.0})]),
                           {'1131', '2121'})
     b = fe.estado_empresa('BB', cu, _movs([('2030-01', {'1111': 100.0, '2121': -100.0})], 'BB'),
                           {'1131', '2121'})
@@ -229,6 +232,7 @@ def prueba_grupo():
     assert a['2030-01']['prestamos_grupo'] == -100.0 and b['2030-01']['prestamos_grupo'] == 100.0
     assert g['prestamos_grupo'] == 0.0 and g['delta_efectivo'] == 0.0 and g['residuo'] == 0
     assert g['financiamiento'] == 0.0
+    assert g['cuentas_sin_clasificar'] == ['1134'], 'el Grupo nombra lo que sus empresas no clasifican'
 
 
 def prueba_paso_9_y_indicador():
@@ -272,6 +276,22 @@ def prueba_paso_9_y_indicador():
         assert len(fallos({'flujo': {}}, kp)) == 1, 'sin estado de flujo es falla'
     finally:
         vd._fallos.clear()
+    # el exportador pone en cada fila la operación de su mes (el Grupo, la del
+    # consolidado); la apertura y los meses sin estado quedan sin ella
+    sys.path.insert(0, os.path.join(os.path.dirname(AQUI), 'dashboard'))
+    import exportar_kpis as ek
+    crudas = {'AA': [{'periodo': '2030-01'}, {'periodo': '2030-02'},
+                     {'periodo': '2029-12', 'es_apertura': True}],
+              ek.CLAVE_GRUPO: [{'periodo': '2030-01'}]}
+    flujo = {'AA': {'2030-01': {'operacion': 30.0}, '2029-12': {'operacion': 9.0}},
+             '__CONSOL__': {'2030-01': {'operacion': 77.0}}}
+    ek.poner_flujo_operacion(crudas, flujo)
+    assert crudas['AA'][0]['flujo_operacion_estado'] == 30.0
+    assert 'flujo_operacion_estado' not in crudas['AA'][1]
+    assert 'flujo_operacion_estado' not in crudas['AA'][2]
+    assert crudas[ek.CLAVE_GRUPO][0]['flujo_operacion_estado'] == 77.0
+    assert 'flujo_operacion_estado' in ek.CAMPOS_DERIVADOS, 'si no se exporta, no se ve'
+    assert 'flujo_operacion_estado' in ek.FLUJOS_PERIODO
     # el indicador toma la operación del estado, y sin ella queda vacío
     fila = {'ingresos': 100.0, 'ebitda': 50.0, 'impuestos': 5.0, 'flujo_operacion_estado': 33.0}
     assert rz.razones(rz.derivar_estado(dict(fila), {}), None, None)['flujo_operacion'] == 33.0
