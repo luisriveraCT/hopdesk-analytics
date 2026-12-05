@@ -936,6 +936,66 @@ def revisar_cuadre_ic(res):
               f"(van a la lista para Contabilidad)")
 
 
+def pruebas_flujo():
+    """El estado de flujo de efectivo (finanzas/flujo_efectivo) contra sí
+    mismo y contra los otros estados, mes por mes y en cada entidad:
+      · cuadra AL PESO con el Δ de caja y bancos (sin residuo);
+      · operación + inversión + financiamiento = Δ efectivo;
+      · su utilidad es la del Estado de Resultados;
+      · el «flujo de operación» de los indicadores es su sección de operación.
+    Las cuentas que ninguna regla reconoce se nombran, sin contar como falla:
+    su movimiento ya está en «sin clasificar», visible."""
+    base = os.path.dirname(AQUI)
+    with open(os.path.join(base, 'dashboard', 'finanzas.json'), encoding='utf-8') as fh:
+        fin = json.load(fh)
+    with open(os.path.join(base, 'dashboard', 'kpis.json'), encoding='utf-8') as fh:
+        kp = json.load(fh)
+    revisar_flujo(fin, kp)
+
+
+def revisar_flujo(fin, kp):
+    seccion('Estado de flujo de efectivo — cuadra con la caja y con los otros estados')
+    flujo = fin.get('flujo') or {}
+    check('hay estado de flujo', bool(flujo))
+    G = kp.get('clave_grupo')
+    sin = set()
+    for ent, est in flujo.items():
+        er = (fin.get('consolidado') or {}) if ent == '__CONSOL__' else \
+            ((fin.get('resultados') or {}).get(ent) or {})
+        serie = {f['periodo']: f for f in (kp.get('series') or {}).get(
+            G if ent == '__CONSOL__' else ent, [])}
+        malos, secc, util, ind = [], [], [], []
+        for p, f in est.items():
+            if abs(f['residuo']) > 0.5:
+                malos.append(f"{p} {f['residuo']:,.2f}")
+            if abs(f['operacion'] + f['inversion'] + f['financiamiento']
+                   - f['delta_efectivo']) > 0.5:
+                secc.append(p)
+            r = er.get(p)
+            neta = (r.get('resultados') or {}).get('neta') if ent == '__CONSOL__' and r \
+                else (r or {}).get('neta')
+            if neta is not None and abs(neta - f['utilidad_neta']) > 1.0:
+                util.append(f"{p} {f['utilidad_neta']:,.0f} vs {neta:,.0f}")
+            k = serie.get(p)
+            if k and not k.get('es_apertura') and (
+                    k.get('flujo_operacion_estado') is None
+                    or abs(k['flujo_operacion_estado'] - f['operacion']) > 0.5):
+                ind.append(p)
+            sin |= {f'{ent}:{c}' for c in f.get('cuentas_sin_clasificar', [])}
+        n = len(est)
+        check(f'{ent}: el flujo cuadra al peso con el cambio en caja ({n} meses)', not malos,
+              ', '.join(malos[:5]))
+        check(f'{ent}: operación + inversión + financiamiento = Δ efectivo', not secc,
+              ', '.join(secc[:5]))
+        check(f'{ent}: la utilidad del flujo es la del Estado de Resultados', not util,
+              ', '.join(util[:5]))
+        check(f'{ent}: el flujo de operación de los indicadores es el del estado', not ind,
+              ', '.join(ind[:5]))
+    if sin:
+        print(f'  {len(sin)} cuenta(s) sin clasificar en el flujo (van a su renglón, '
+              f'visibles): {", ".join(sorted(sin)[:12])}')
+
+
 # ===========================================================================
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
@@ -960,6 +1020,10 @@ if __name__ == '__main__':
         pruebas_sobre_kpis()
     except FileNotFoundError as e:
         faltan.append(f'{e.filename} (se genera con: python dashboard/exportar_kpis.py)')
+    try:
+        pruebas_flujo()
+    except FileNotFoundError as e:
+        faltan.append(e.filename)
 
     print('\n' + '=' * 72)
     for f in faltan:

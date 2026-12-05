@@ -2047,6 +2047,20 @@ const I18N = {
     'fz.aviso.sinconciliar':'{n} relación(es) entre empresas NO concilian y por eso NO se eliminaron: {det}. Eliminarlas descuadraría el consolidado; se revelan para que contabilidad las resuelva.',
     'fz.aviso.neteado':'Vista neteada: se restaron {ing} de ingresos y {gas} de gastos por operaciones con empresas del grupo. El Balance no se netea — los saldos entre empresas se eliminan en el consolidado, donde hay contraparte con quien casarlos.',
     'fz.bal.t':'Balance General','fz.er.t':'Estado de Resultados',
+    'fz.fl.t':'Estado de Flujo de Efectivo (método indirecto)',
+    'fz.fl.op':'Flujo de operación','fz.fl.inv':'Flujo de inversión','fz.fl.fin':'Flujo de financiamiento',
+    'fz.fl.r.utilidad_neta':'Utilidad neta','fz.fl.r.dya':'más: depreciación y amortización',
+    'fz.fl.r.cambiaria_deuda':'más: diferencia cambiaria de la deuda en dólares (no es efectivo)',
+    'fz.fl.r.clientes':'Clientes','fz.fl.r.inventarios':'Inventarios','fz.fl.r.proveedores':'Proveedores',
+    'fz.fl.r.impuestos':'Impuestos (IVA, ISR y demás)','fz.fl.r.otros_operativos':'Otras cuentas de la operación',
+    'fz.fl.r.sin_clasificar':'Cuentas sin clasificar',
+    'fz.fl.r.activo_fijo':'Activo fijo (compras netas de bajas)','fz.fl.r.tesoreria':'Inversiones de tesorería',
+    'fz.fl.r.deuda':'Deuda con costo','fz.fl.r.prestamos_grupo':'Préstamos entre empresas del grupo',
+    'fz.fl.r.capital':'Capital y retiros',
+    'fz.fl.delta':'Aumento (disminución) del efectivo','fz.fl.efini':'Efectivo al inicio','fz.fl.effin':'Efectivo al cierre',
+    'fz.fl.signo':'Lo que entra a caja va en positivo y lo que sale entre paréntesis. Cada renglón es el cambio de sus cuentas en el periodo, y la suma cuadra al peso con el cambio en caja y bancos.',
+    'fz.fl.nocuadra':'No cuadra con el cambio en caja por',
+    'fz.fl.sin':'Cuentas sin clasificar: {c}. Hace falta una regla.',
     'fz.activo':'Activo','fz.pasivo':'Pasivo',
     'fz.capital_c':'Capital contable','fz.acumulados':'Resultados acumulados',
     'fz.resultado':'Resultado del ejercicio','fz.capital':'Total capital',
@@ -2649,6 +2663,20 @@ const I18N = {
     'fz.aviso.sinconciliar':'{n} intercompany relationship(s) do NOT reconcile and were therefore NOT eliminated: {det}. Eliminating them would unbalance the consolidation; they are disclosed for accounting to resolve.',
     'fz.aviso.neteado':'Netted view: {ing} of revenue and {gas} of expenses from group transactions were subtracted. The balance sheet is not netted — intercompany balances are eliminated in the consolidation, where there is a counterparty to match them against.',
     'fz.bal.t':'Balance Sheet','fz.er.t':'Income Statement',
+    'fz.fl.t':'Cash Flow Statement (indirect method)',
+    'fz.fl.op':'Operating cash flow','fz.fl.inv':'Investing cash flow','fz.fl.fin':'Financing cash flow',
+    'fz.fl.r.utilidad_neta':'Net income','fz.fl.r.dya':'plus: depreciation and amortization',
+    'fz.fl.r.cambiaria_deuda':'plus: exchange difference on dollar debt (not cash)',
+    'fz.fl.r.clientes':'Customers','fz.fl.r.inventarios':'Inventories','fz.fl.r.proveedores':'Suppliers',
+    'fz.fl.r.impuestos':'Taxes (VAT, income tax and other)','fz.fl.r.otros_operativos':'Other operating accounts',
+    'fz.fl.r.sin_clasificar':'Unclassified accounts',
+    'fz.fl.r.activo_fijo':'Fixed assets (purchases net of disposals)','fz.fl.r.tesoreria':'Treasury investments',
+    'fz.fl.r.deuda':'Interest-bearing debt','fz.fl.r.prestamos_grupo':'Loans between group companies',
+    'fz.fl.r.capital':'Equity and withdrawals',
+    'fz.fl.delta':'Increase (decrease) in cash','fz.fl.efini':'Cash at beginning','fz.fl.effin':'Cash at end',
+    'fz.fl.signo':'Cash coming in is positive and cash going out is in parentheses. Each line is the change in its accounts over the period, and the total ties to the peso with the change in cash and banks.',
+    'fz.fl.nocuadra':'Does not tie to the change in cash by',
+    'fz.fl.sin':'Unclassified accounts: {c}. A rule is needed.',
     'fz.activo':'Assets','fz.pasivo':'Liabilities',
     'fz.capital_c':'Equity','fz.acumulados':'Retained earnings',
     'fz.resultado':'Result for the period','fz.capital':'Total equity',
@@ -5336,8 +5364,8 @@ const GLOSARIO = [
     en:{t:'Sales', d:'Revenue for the period per the income statement. On a twelve-month basis, a full rolling year of sales. For the Group, excluding sales between group companies.'}},
   {cat:'razones', es:{t:'Crecimiento de ventas', d:'Cuánto cambiaron las ventas contra el MISMO periodo del año anterior: un mes contra ese mes, un trimestre contra ese trimestre, doce meses contra los doce anteriores. Así la temporada no se lee como crecimiento. Un periodo que no ha terminado no tiene crecimiento.'},
     en:{t:'Sales growth', d:'How much sales changed against the SAME period a year earlier: a month against that month, a quarter against that quarter, twelve months against the previous twelve. That way seasonality is not read as growth. A period that has not ended has no growth.'}},
-  {cat:'razones', es:{t:'Flujo de operación', d:'El efectivo que deja la operación antes de invertir y de financiarse: EBITDA menos impuestos menos el aumento del capital de trabajo (cuentas por cobrar más inventarios menos cuentas por pagar). Si los clientes tardan más en pagar, el flujo baja aunque la utilidad no cambie. Es una aproximación: usa los impuestos registrados, no los pagados.'},
-    en:{t:'Operating cash flow', d:'The cash operations leave before investing and financing: EBITDA minus taxes minus the increase in working capital (receivables plus inventories minus payables). If customers take longer to pay, cash flow drops even if profit does not change. It is an approximation: it uses taxes recorded, not taxes paid.'}},
+  {cat:'razones', es:{t:'Flujo de operación', d:'El efectivo que deja la operación antes de invertir y de financiarse, tal como sale del estado de flujo de efectivo: la utilidad, más la depreciación y la diferencia cambiaria de la deuda en dólares (que no son efectivo), más o menos lo que se movieron clientes, proveedores, impuestos y demás cuentas de la operación. Cuadra al peso con el cambio en caja y bancos. Si los clientes tardan más en pagar, el flujo baja aunque la utilidad no cambie.'},
+    en:{t:'Operating cash flow', d:'The cash operations leave before investing and financing, as it comes out of the cash flow statement: profit, plus depreciation and the exchange difference on dollar debt (which are not cash), plus or minus what customers, suppliers, taxes and other operating accounts moved. It ties to the peso with the change in cash and banks. If customers take longer to pay, cash flow drops even if profit does not change.'}},
   {cat:'razones', es:{t:'Flujo de operación / ventas', d:'Qué parte de cada peso vendido se convierte en efectivo de la operación. Comparado con el margen EBITDA, dice cuánta utilidad se queda atorada en capital de trabajo.'},
     en:{t:'Operating cash flow / sales', d:'What share of each peso sold turns into operating cash. Compared with the EBITDA margin, it shows how much profit gets stuck in working capital.'}},
   {cat:'razones', es:{t:'ROE', d:'Rendimiento sobre el patrimonio: utilidad neta entre el capital de los dueños. Cuánto gana la empresa por cada peso que le pusieron. Se calcula contra el patrimonio PROMEDIO del periodo, no el final, porque la utilidad es un flujo y el patrimonio un saldo.'},
@@ -6742,6 +6770,63 @@ function fzTablaResultados(ini, per, perPrev, r, p){
   return h + `</tbody></table><p class="note" style="padding:8px 10px 2px">${t('fz.signo')}</p>`;
 }
 
+/* ----------------------------------------------------------------------------
+   ESTADO DE FLUJO DE EFECTIVO — lo calcula finanzas/flujo_efectivo.py
+   ----------------------------------------------------------------------------
+   Un flujo SÍ se suma: cada renglón del periodo es la suma de sus meses. El
+   efectivo al cierre es el del último mes, y el del inicio sale de restarle el
+   cambio del periodo. El Grupo y la suma simple usan el mismo estado: el
+   efectivo del grupo es la suma del de sus empresas. */
+const FZ_FLUJO = [
+  ['fz.fl.op', 'operacion', ['utilidad_neta', 'dya', 'cambiaria_deuda', 'clientes', 'inventarios',
+                             'proveedores', 'impuestos', 'otros_operativos', 'sin_clasificar']],
+  ['fz.fl.inv', 'inversion', ['activo_fijo', 'tesoreria']],
+  ['fz.fl.fin', 'financiamiento', ['deuda', 'prestamos_grupo', 'capital']],
+];
+function fzFlujoAgregado(ini, meses){
+  const est = (FINANZAS.flujo || {})[ini === '__GRUPO__' ? '__CONSOL__' : ini];
+  if (!est) return null;
+  const acc = {};
+  const sin = new Set();
+  let hay = false, cierre = 0;
+  for (const k of meses){
+    const f = est[k];
+    if (!f) continue;
+    hay = true;
+    for (const [c, v] of Object.entries(f))
+      if (typeof v === 'number' && c !== 'efectivo_final') acc[c] = (acc[c] || 0) + v;
+    cierre = f.efectivo_final || 0;
+    (f.cuentas_sin_clasificar || []).forEach(x => sin.add(x));
+  }
+  if (!hay) return null;
+  acc.efectivo_final = cierre;
+  acc.efectivo_inicial = cierre - (acc.delta_efectivo || 0);
+  acc.sin = [...sin].sort();
+  return acc;
+}
+function fzTablaFlujo(per, perPrev, f, p, base){
+  if (!f) return '';
+  let h = `<table class="fztabla">${fzEncabezadoEstado(t('fz.fl.t'), per, perPrev)}<tbody>`;
+  for (const [k, sec, renglones] of FZ_FLUJO){
+    for (const r of renglones){
+      // Los renglones en cero no dicen nada (la diferencia cambiaria solo
+      // existe donde hay deuda en dólares); los subtotales siempre se ven.
+      if (Math.abs(f[r] || 0) < 0.5 && Math.abs((p || {})[r] || 0) < 0.5) continue;
+      h += fzFila(t('fz.fl.r.' + r), f[r] || 0, base, p && p[r]);
+    }
+    h += fzFila(t(k), f[sec] || 0, base, p && p[sec], 'sub');
+  }
+  h += fzFila(t('fz.fl.delta'), f.delta_efectivo || 0, base, p && p.delta_efectivo, 'tot');
+  h += fzFila(t('fz.fl.efini'), f.efectivo_inicial, base, p && p.efectivo_inicial);
+  h += fzFila(t('fz.fl.effin'), f.efectivo_final, base, p && p.efectivo_final, 'sub');
+  if (Math.abs(f.residuo || 0) >= 0.5)
+    h += fzFilaNota(t('fz.fl.nocuadra'), fzMoneda(f.residuo), 'det');
+  h += `</tbody></table><p class="note" style="padding:8px 10px 2px">${t('fz.fl.signo')}</p>`;
+  if (f.sin.length)
+    h += `<p class="note" style="padding:2px 10px">${ajEsc(t('fz.fl.sin', {c: f.sin.join(', ')}))}</p>`;
+  return h;
+}
+
 function fzGrafica(ini){
   const pers = fzPeriodosDe(ini);
   const cont = document.getElementById('fzPlot');
@@ -6815,6 +6900,8 @@ function fzPintar(){
   const res = fzNetear(fzResultadosAgregados(ini, meses), ini, meses);
   const resCmp = mesesCmp.length
     ? fzNetear(fzResultadosAgregados(ini, mesesCmp), ini, mesesCmp) : null;
+  const flujo = fzFlujoAgregado(ini, meses);
+  const flujoCmp = mesesCmp.length ? fzFlujoAgregado(ini, mesesCmp) : null;
 
   const avisos = [];
   if (ini === '__CONSOL__'){
@@ -6872,7 +6959,12 @@ function fzPintar(){
      <section class="card"><div class="card-h"><div class="t">
        <h2>${t('fz.er.t')}</h2><p>${ajEsc(fzNombre(ini))} · ${ajEsc(etq)}${
          meses.length > 1 ? ' · ' + t('fz.nmeses', {n: meses.length}) : ''}${baseEr}</p>
-     </div></div><div class="fzbox">${fzTablaResultados(ini, etq, FZ.comparar, res, resCmp)}</div></section>`;
+     </div></div><div class="fzbox">${fzTablaResultados(ini, etq, FZ.comparar, res, resCmp)}</div></section>` +
+    (flujo ? `<section class="card"><div class="card-h"><div class="t">
+       <h2>${t('fz.fl.t')}</h2><p>${ajEsc(fzNombre(ini))} · ${ajEsc(etq)}${
+         meses.length > 1 ? ' · ' + t('fz.nmeses', {n: meses.length}) : ''}${baseEr}</p>
+     </div></div><div class="fzbox">${fzTablaFlujo(etq, FZ.comparar, flujo, flujoCmp,
+       res && res.ingresos)}</div></section>` : '');
   fzGrafica(ini);
 }
 

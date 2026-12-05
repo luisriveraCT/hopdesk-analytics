@@ -337,6 +337,27 @@ def main():
         print(f'  consolidado: {len(cons)} periodos'
               + (f', {len(malos)} con descuadre' if malos else ', todos cuadran'))
 
+    # ESTADO DE FLUJO DE EFECTIVO (finanzas/flujo_efectivo), por empresa y del
+    # Grupo, mes por mes. Se calcula UNA vez, aquí: los indicadores toman de
+    # este archivo su «flujo de operación», así que las dos pantallas no pueden
+    # dar dos cifras distintas.
+    try:
+        sys.path.insert(0, FINANZAS)
+        import flujo_efectivo as fe
+        salida['flujo'] = fe.calcular(cliente, salida['empresas'], anio_min)
+        residuos = [f'{e} {p}' for e, est in salida['flujo'].items()
+                    for p, f in est.items() if abs(f['residuo']) > 0.5]
+        if residuos:
+            salida['avisos'].append(
+                f'Estado de flujo: {len(residuos)} mes(es) no cuadran con el Δ efectivo '
+                f'(a los datos les falta un lado de alguna póliza): {", ".join(residuos[:5])}')
+        print(f'  estado de flujo: {len(salida["flujo"])} entidades'
+              + (f', {len(residuos)} mes(es) sin cuadrar' if residuos else ', todos cuadran'))
+    except Exception as e:                                      # noqa: BLE001
+        print(f'  aviso: no se pudo calcular el estado de flujo ({type(e).__name__}: {e})')
+        salida['avisos'].append('No se pudo calcular el estado de flujo de efectivo.')
+        salida['flujo'] = {}
+
     # Se conserva además la SUMA simple, para poder contrastarla contra el
     # consolidado y ver de un vistazo cuánto pesaba lo intercompañía.
     if len(salida['empresas']) > 1:

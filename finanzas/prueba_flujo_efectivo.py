@@ -200,9 +200,57 @@ def prueba_grupo():
     assert g['financiamiento'] == 0.0
 
 
+def prueba_paso_9_y_indicador():
+    import verificar_datos as vd
+    import razones_financieras as rz
+    f = {'operacion': 30.0, 'inversion': -50.0, 'financiamiento': 200.0,
+         'delta_efectivo': 180.0, 'residuo': 0.0, 'utilidad_neta': 60.0,
+         'cuentas_sin_clasificar': ['1134']}
+    fin = {'flujo': {'AA': {'2030-01': dict(f)}, '__CONSOL__': {'2030-01': dict(f)}},
+           'resultados': {'AA': {'2030-01': {'neta': 60.0}}},
+           'consolidado': {'2030-01': {'resultados': {'neta': 60.0}}}}
+    kp = {'clave_grupo': 'G', 'series': {'AA': [{'periodo': '2030-01',
+                                                 'flujo_operacion_estado': 30.0}],
+                                         'G': [{'periodo': '2030-01',
+                                                'flujo_operacion_estado': 30.0}]}}
+
+    def fallos(fin_, kp_):
+        vd._fallos.clear()
+        vd.revisar_flujo(fin_, kp_)
+        return list(vd._fallos)
+    try:
+        assert fallos(fin, kp) == []
+        import copy
+        for camino, valor, que in ((('flujo', 'AA', '2030-01', 'residuo'), 3.0, 'cuadra'),
+                                   (('flujo', 'AA', '2030-01', 'inversion'), -49.0, 'inversión'),
+                                   (('resultados', 'AA', '2030-01', 'neta'), 70.0, 'utilidad'),
+                                   (('consolidado', '2030-01', 'resultados', 'neta'), 7.0,
+                                    'utilidad')):
+            x = copy.deepcopy(fin)
+            d = x
+            for k in camino[:-1]:
+                d = d[k]
+            d[camino[-1]] = valor
+            fl = fallos(x, kp)
+            assert len(fl) == 1 and que in fl[0], (camino, fl)
+        k2 = copy.deepcopy(kp)
+        k2['series']['G'][0]['flujo_operacion_estado'] = 31.0
+        assert len(fallos(fin, k2)) == 1
+        del k2['series']['AA'][0]['flujo_operacion_estado']
+        assert len(fallos(fin, k2)) == 2, 'sin el dato también es falla'
+        assert len(fallos({'flujo': {}}, kp)) == 1, 'sin estado de flujo es falla'
+    finally:
+        vd._fallos.clear()
+    # el indicador toma la operación del estado, y sin ella queda vacío
+    fila = {'ingresos': 100.0, 'ebitda': 50.0, 'impuestos': 5.0, 'flujo_operacion_estado': 33.0}
+    assert rz.razones(rz.derivar_estado(dict(fila), {}), None, None)['flujo_operacion'] == 33.0
+    fila.pop('flujo_operacion_estado')
+    assert rz.razones(rz.derivar_estado(dict(fila), {}), None, None)['flujo_operacion'] is None
+
+
 def correr():
     casos = [prueba_clasificar, prueba_cuadra_y_operacion_es_caja, prueba_cambiaria_deuda,
-             prueba_tipo_de_cambio, prueba_grupo]
+             prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador]
     fallos = 0
     for p in casos:
         try:
