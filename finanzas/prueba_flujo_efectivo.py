@@ -174,18 +174,49 @@ def prueba_tipo_de_cambio():
             d('2030-01-31', 99.0, mon='MXP'), d('2030-02-27', 17.17),
             d('2030-02-27', 1.0)]
     assert fe.tipos_cambio_facturas(docs) == {'2030-01': 17.25, '2030-02': 17.17}
-    # los de SAP, si la extracción los dejó, mandan
+    # el FIX de Banxico, si está, manda; si no, el de las facturas, y se dice
     viejo = fe.DATOS_ERP
     with tempfile.TemporaryDirectory() as tmp:
         try:
             fe.DATOS_ERP = tmp
-            json.dump({'USD': {'2030-01': 17.9}}, open(os.path.join(tmp, 'tipos_cambio_BB.json'),
-                                                       'w', encoding='utf-8'))
-            assert fe.cargar_tipos_cambio(['AA', 'BB'], lambda i, t: docs) == {'2030-01': 17.9}
-            os.remove(os.path.join(tmp, 'tipos_cambio_BB.json'))
-            assert fe.cargar_tipos_cambio(['AA'], lambda i, t: docs)['2030-02'] == 17.17
+            with open(os.path.join(tmp, 'tipos_cambio_banxico.json'), 'w',
+                      encoding='utf-8') as fh:
+                json.dump({'USD': {'2030-01': 17.9}}, fh)
+            info = {}
+            assert fe.cargar_tipos_cambio(['AA'], lambda i, t: docs, info) == {'2030-01': 17.9}
+            assert info['fuente_tc'] == fe.FUENTE_BANXICO
+            os.remove(os.path.join(tmp, 'tipos_cambio_banxico.json'))
+            info = {}
+            assert fe.cargar_tipos_cambio(['AA'], lambda i, t: docs, info)['2030-02'] == 17.17
+            assert info['fuente_tc'] == fe.FUENTE_FACTURAS
         finally:
             fe.DATOS_ERP = viejo
+    # el FIX: el último día hábil con dato de cada mes, sin días «N/E»
+    import tipo_cambio_banxico as bx
+    resp = {'bmx': {'series': [{'idSerie': 'SF43718', 'datos': [
+        {'fecha': '30/01/2030', 'dato': '17.2500'}, {'fecha': '31/01/2030', 'dato': '17.3100'},
+        {'fecha': '28/02/2030', 'dato': 'N/E'}, {'fecha': '27/02/2030', 'dato': '17,170.0'},
+        {'fecha': '03/03/2030', 'dato': '18.0'}]}]}}
+    assert bx.cierres_de_mes(resp) == {'2030-01': 17.31, '2030-02': 17170.0, '2030-03': 18.0}
+    vistos = {}
+
+    def pedir(url, token):
+        vistos['url'], vistos['token'] = url, token
+        return resp
+    with tempfile.TemporaryDirectory() as tmp:
+        sal = os.path.join(tmp, 'x', 'tc.json')
+        out = bx.actualizar('secreto', '2030-01-01', '2030-03-31', pedir, sal)
+        assert 'SF43718/datos/2030-01-01/2030-03-31' in vistos['url']
+        assert vistos['token'] == 'secreto'
+        guardado = open(sal, encoding='utf-8').read()
+        assert 'secreto' not in guardado, 'el token no se guarda'
+        assert json.loads(guardado)['USD'] == out['USD']
+        try:
+            bx.actualizar('t', '2030-01-01', '2030-01-02',
+                          lambda u, t: {'bmx': {'series': [{'datos': []}]}}, sal)
+            raise AssertionError('aceptó una respuesta sin datos')
+        except ValueError:
+            pass
 
 
 def prueba_grupo():

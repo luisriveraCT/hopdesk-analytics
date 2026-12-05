@@ -33,7 +33,9 @@ Financiamiento deuda con costo · préstamos entre empresas del grupo · capital
     Δ deuda, la operación saldría castigada por la pérdida cambiaria y el
     financiamiento inflado por algo que no es efectivo. Se estima como saldo
     en dólares × Δ tipo de cambio (el saldo en dólares es el saldo en pesos
-    del cierre anterior entre su tipo de cambio), y NUNCA pasa de la diferencia
+    del cierre anterior entre su tipo de cambio; el tipo de cambio es el FIX
+    de Banxico del cierre de cada mes, o, sin él, el inferido de las facturas,
+    y se declara cuál se usó), y NUNCA pasa de la diferencia
     cambiaria que la contabilidad ya registró en el mes ni va en sentido
     contrario: un mes cuya revaluación aún no se corre no recibe una partida
     que no está en los libros. Se suma en operación y se resta de la deuda.
@@ -187,16 +189,24 @@ def tipos_cambio_facturas(docs) -> Dict[str, float]:
     return tc
 
 
-def cargar_tipos_cambio(inis, cargador=None) -> Dict[str, float]:
-    """Los de SAP (tipos_cambio_<EMP>.json, de la extracción) si existen; si no,
-    los de las facturas."""
-    for ini in inis:
-        ruta = os.path.join(DATOS_ERP, f'tipos_cambio_{ini}.json')
-        if os.path.exists(ruta):
-            with open(ruta, encoding='utf-8') as fh:
-                d = json.load(fh)
-            if d.get('USD'):
-                return {p: float(v) for p, v in d['USD'].items() if v}
+FUENTE_BANXICO = 'FIX de Banxico (cierre de mes)'
+FUENTE_FACTURAS = ('inferido de las facturas en dólares registradas el mismo día '
+                   '(no hay FIX de Banxico: falta BANXICO_TOKEN)')
+
+
+def cargar_tipos_cambio(inis, cargador=None, info=None) -> Dict[str, float]:
+    """El FIX de cierre de mes de Banxico (datos_erp/tipos_cambio_banxico.json,
+    ver erp/tipo_cambio_banxico) si existe; si no, el inferido de las facturas.
+    `info['fuente_tc']` dice cuál se usó, para declararlo."""
+    info = info if info is not None else {}
+    ruta = os.path.join(DATOS_ERP, 'tipos_cambio_banxico.json')
+    if os.path.exists(ruta):
+        with open(ruta, encoding='utf-8') as fh:
+            d = json.load(fh)
+        if d.get('USD'):
+            info['fuente_tc'] = FUENTE_BANXICO
+            return {p: float(v) for p, v in d['USD'].items() if v}
+    info['fuente_tc'] = FUENTE_FACTURAS
     if cargador is None:
         import extraer_facturacion as ef
         cargador = ef.cargar
@@ -309,14 +319,15 @@ def estado_grupo(por_empresa: Dict[str, Dict[str, Dict]]) -> Dict[str, Dict]:
     return out
 
 
-def calcular(cliente, empresas, desde_anio=None) -> Dict[str, Dict]:
-    """{empresa: estado, '__CONSOL__': grupo} con las reglas del cliente."""
+def calcular(cliente, empresas, desde_anio=None, info=None) -> Dict[str, Dict]:
+    """{empresa: estado, '__CONSOL__': grupo} con las reglas del cliente.
+    `info` recibe de dónde salió el tipo de cambio ('fuente_tc')."""
     import consolidacion as co
     import mapeo_kpis as mk
     reglas = validar_reglas(getattr(cliente.politica, 'reglas_flujo', []))
     nombres = {e.iniciales: e.nombre for e in cliente.empresas if e.activa}
     vocab = co.vocabulario(nombres)
-    tc = cargar_tipos_cambio(empresas)
+    tc = cargar_tipos_cambio(empresas, info=info)
     out = {}
     for ini in empresas:
         cuentas, saldos = mk.cargar_empresa(ini)

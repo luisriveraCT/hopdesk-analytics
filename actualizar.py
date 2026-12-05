@@ -199,6 +199,11 @@ def main():
         print('   (el tablero conserva los datos de la corrida anterior)')
 
     paso(7, 'Preparar los estados financieros')
+    # El FIX de Banxico del cierre de cada mes: con él, el estado de flujo separa
+    # la revaluación de la deuda en dólares. Sin BANXICO_TOKEN no falla: el
+    # estado usa el tipo de cambio inferido de las facturas y lo declara.
+    correr(os.path.join(FINANZAS, 'erp', 'tipo_cambio_banxico.py'), [], cwd=FINANZAS,
+           detener_si_falla=False, titulo='tipo de cambio FIX')
     correr(os.path.join(TABLERO, 'exportar_finanzas.py'), [], cwd=TABLERO,
            detener_si_falla=False, titulo='exportación de estados financieros')
 
