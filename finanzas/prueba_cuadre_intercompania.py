@@ -289,6 +289,83 @@ def prueba_saldos_en_el_paso_9():
         vd.REGISTRO = None
 
 
+def prueba_consolidar_sin_minimo():
+    """consolidacion.consolidar con dos empresas inventadas: sale TODO lo
+    vendido de los ingresos y TODO lo comprado del costo y el gasto (lo de las
+    cuentas IC de su clase, lo de cuentas sin marcar del gasto), y lo vendido
+    menos lo comprado queda en su renglón, debajo de la operación."""
+    import json as _json
+    import tempfile
+    import types
+    import consolidacion as co
+    import mapeo_kpis as mk
+    import repositorio as repo
+    import analisis_vertical_horizontal as av
+    import pruebas_detective_costos as pd
+    reglas = [{'id': f'ic-{c}', 'cuando': {'cuentas': [c]}, 'categoria': cat,
+               'intercompania': True, 'confianza': 'confirmada', 'porque': 'p'}
+              for c, cat in (('511', 'costo_directo'), ('6161', 'costo_directo'),
+                             ('6162', 'gasto_operacion'))]
+    E = types.SimpleNamespace
+    empresas = [E(iniciales='AA', nombre='Alfa Uno Servicios', activa=True, conexion_id='x'),
+                E(iniciales='BB', nombre='Beta Dos Transportes', activa=True, conexion_id='y')]
+    cliente = E(empresas=empresas, empresas_conectadas=lambda: empresas,
+                mapa_interco=lambda: {'RFCAA': 'AA', 'RFCBB': 'BB'}, normas=None,
+                politica=E(reglas_costos=reglas, contrapartes_financiamiento=[]))
+    viejos = (co.DATOS_ERP, mk.DATOS_ERP, repo.cliente_actual)
+    with tempfile.TemporaryDirectory() as tmp:
+        for ini, f in (('AA', 1.0), ('BB', 2.0)):
+            with open(os.path.join(tmp, f'cuentas_{ini}.json'), 'w', encoding='utf-8') as fh:
+                _json.dump([dict(c) for c in pd.CATALOGO], fh)
+            saldos = pd._empresa(ini, f)[1]
+            for x in saldos:          # la apertura sintética no trae saldos
+                x.setdefault('saldo_inicial', 0.0)
+                x.setdefault('saldo_final', x['debe'] - x['haber'])
+            with open(os.path.join(tmp, f'saldos_{ini}.json'), 'w', encoding='utf-8') as fh:
+                _json.dump(saldos, fh)
+        facturas = {
+            ('AA', 'venta'): [fac('AA', 'venta', 1, '2030-01-10', 100.0, rfc='RFCBB'),
+                              fac('AA', 'venta', 2, '2030-01-11', 999.0, rfc='OTRO'),
+                              fac('AA', 'venta', 3, '2030-01-11', 50.0, rfc='RFCBB',
+                                  cancelada=True, clase='cancelada')],
+            ('BB', 'compra'): [fac('BB', 'compra', 7, '2030-01-12', 400.0, rfc='RFCAA')],
+            ('AA', 'compra'): [], ('BB', 'venta'): []}
+        for (ini, tipo), docs in facturas.items():
+            with open(os.path.join(tmp, f'facturas_{ini}_{tipo}.json'), 'w',
+                      encoding='utf-8') as fh:
+                _json.dump(docs, fh)
+        try:
+            co.DATOS_ERP = mk.DATOS_ERP = tmp
+            repo.cliente_actual = lambda *a, **k: cliente
+            co._CACHE.clear()
+            c = co.consolidar(2030, 1, ['AA', 'BB'])
+            ap = co.consolidar(2029, 12, ['AA', 'BB'])
+        finally:
+            co.DATOS_ERP, mk.DATOS_ERP, repo.cliente_actual = viejos
+            co._CACHE.clear()
+    r, pe = c['resultados'], c['por_empresa']
+    s = lambda k: sum(x['resultados'][k] for x in pe.values())     # noqa: E731
+    # costo IC en cuentas, factor 1 + 2 = 3 en enero: 511 (COSTO) 20, 6161 90 y
+    # 6162 15 (GASTO); lo comprado según facturas: 400
+    ic_costo, ic_gasto = 20 * 3.0, (90 + 15) * 3.0
+    fuera = 400.0 - ic_costo - ic_gasto
+    assert c['eliminado_resultados'] == 100.0, 'solo lo vendido al grupo, sin canceladas'
+    assert c['eliminado_compras'] == 400.0
+    assert (c['eliminado_costo'], c['eliminado_gasto']) == (ic_costo, ic_gasto)
+    assert c['eliminado_fuera_de_cuentas'] == fuera
+    assert c['diferencia_ic'] == -300.0 == r['diferencia_ic']
+    assert abs(r['ingresos'] - (s('ingresos') - 100.0)) < 0.01
+    assert abs(r['costo'] - (s('costo') - ic_costo)) < 0.01
+    assert abs(r['gastos_operacion'] - (s('gastos_operacion') - ic_gasto - fuera)) < 0.01
+    assert abs(r['utilidad_operacion'] - (s('utilidad_operacion') - 100.0 + 400.0)) < 0.01
+    assert abs(r['utilidad_neta'] - s('utilidad_neta')) < 0.01, 'consolidar movió la utilidad'
+    assert abs(r['resultado_antes_impuestos'] - s('resultado_antes_impuestos')) < 0.01
+    # en la apertura no hay estado de resultados que consolidar
+    assert ap['es_apertura'] and ap['diferencia_ic'] == 0 and ap['eliminado_compras'] == 0
+    assert ap['eliminado_fuera_de_cuentas'] == 0
+    assert av is not None
+
+
 def prueba_intereses_cobrados():
     from erp.clasificador_cuentas import es_interes_cobrado
     import verificar_datos as vd
@@ -318,7 +395,7 @@ def correr():
              prueba_partidas_suman_la_diferencia, prueba_cuadre,
              prueba_desfase_que_no_compensa, prueba_resumir_y_por_mes,
              prueba_revisar_en_el_paso_9, prueba_saldos_en_el_paso_9,
-             prueba_intereses_cobrados]
+             prueba_consolidar_sin_minimo, prueba_intereses_cobrados]
     fallos = 0
     for p in casos:
         try:

@@ -255,21 +255,27 @@ def prueba_grupo():
         assert abs(g[p]['utilidad_neta'] - suma_util) < 0.01, (p, g[p], suma_util)
         ic_costo = sum(-f['efecto_resultado'] for f in fa + fb
                        if f['periodo'] == p and f['es_intercompania'])
-        emp = min(ic[p], ic_costo)
-        # se elimina lo que EMPAREJA, de los dos lados (como el tablero)
-        assert abs(g[p]['ic_emparejada'] - emp) < 0.01
-        assert abs(g[p]['ingresos'] - (ra[p]['ingresos'] + rb[p]['ingresos'] - emp)) < 0.01
+        # sale TODO lo vendido de los ingresos y TODO lo comprado del costo
+        # (sin facturas de compra, lo comprado es el costo IC de las cuentas);
+        # lo vendido menos lo comprado va a su renglón, debajo de la operación
+        assert abs(g[p]['ic_emparejada'] - min(ic[p], ic_costo)) < 0.01
+        assert abs(g[p]['ingresos'] - (ra[p]['ingresos'] + rb[p]['ingresos'] - ic[p])) < 0.01
         assert abs(g[p]['ic_costos'] - ic_costo) < 0.01
         assert abs(g[p]['ic_sin_conciliar'] - (ic[p] - ic_costo)) < 0.01
-        # el costo directo IC sale de su categoría (sin pasar de lo emparejado);
-        # el resto de lo emparejado, del gasto de operación
+        assert abs(g[p]['diferencia_ic'] - (ic[p] - ic_costo)) < 0.01
+        # la diferencia no está en la operación: la utilidad de operación del
+        # Grupo es la suma menos lo vendido más lo comprado
+        uo = ra[p]['utilidad_operacion'] + rb[p]['utilidad_operacion']
+        assert abs(g[p]['utilidad_operacion'] - (uo - ic[p] + ic_costo)) < 0.01
+        # el costo directo IC sale de su categoría (sin pasar de lo comprado);
+        # el resto de lo comprado, del gasto de operación
         cd_ic = sum(-f['efecto_resultado'] for f in fa + fb if f['periodo'] == p
                     and f['es_intercompania'] and f['categoria'] == 'costo_directo')
-        elim_cd = min(cd_ic, emp)
+        elim_cd = min(cd_ic, ic_costo)
         assert abs(g[p]['costo_directo']
                    - (ra[p]['costo_directo'] + rb[p]['costo_directo'] - elim_cd)) < 0.01
         assert abs(g[p]['gasto_operacion'] - (ra[p]['gasto_operacion'] + rb[p]['gasto_operacion']
-                                              - (emp - elim_cd))) < 0.01
+                                              - (ic_costo - elim_cd))) < 0.01
     assert g['2030-01']['ic_sin_conciliar'] < 0 < g['2030-02']['ic_sin_conciliar']
 
     # Un cliente que marque como IC una cuenta de INGRESO no debe provocar que
@@ -506,9 +512,17 @@ def prueba_tablero_solo_reparte():
         sin = mk.fila_financiera('AA', 2030, mes, (cuentas, saldos))
         con = mk.fila_financiera('AA', 2030, mes, (cuentas, saldos), None, clasif)
         assert 'origen_costo' not in sin, 'sin reglas no debe cambiar nada'
-        for k in ('ingresos', 'ebit', 'ebitda', 'ebt', 'utilidad_neta', 'depreciacion'):
+        for k in ('ebit', 'ebitda', 'ebt', 'utilidad_neta', 'depreciacion'):
             assert abs((con[k] or 0) - (sin[k] or 0)) < 0.01, (k, con[k], sin[k])
-        assert abs(con['costo_servicio'] + con['gastos_operacion']
+        # La venta de activo fijo (412) sale de los ingresos a su propio
+        # renglón; sumada de vuelta, el ingreso es el de siempre.
+        assert abs(con['ingreso_no_recurrente'] - 50 * 1.37 * mes) < 0.01
+        assert abs(con['ingresos'] + con['ingreso_no_recurrente'] - sin['ingresos']) < 0.01
+        assert con['costo_no_recurrente'] == 0
+        assert abs(con['otros_ingresos_no_recurrentes'] - 50 * 1.37 * mes) < 0.01
+        assert abs(con['ebitda_recurrente']
+                   - (con['ebitda'] - con['otros_ingresos_no_recurrentes'])) < 0.01
+        assert abs(con['costo_servicio'] + con['gastos_operacion'] + con['costo_no_recurrente']
                    - sin['costo_servicio'] - sin['gastos_operacion']) < 0.01
         assert con['costo_registrado'] == sin['costo_servicio']
         # y coincide con el resumen del detective
@@ -553,6 +567,20 @@ def prueba_grupo_tablero():
     # nunca se elimina del costo más de lo que el consolidado eliminó
     g2 = ek._costo_funcion_grupo('2030-01', fila, {'eliminado_resultados': 40.0}, emp, ic)
     assert g2['costo_ic_directo'] == 40.0
+    # Con el consolidado nuevo: se eliminó TODO lo comprado (145) del costo y
+    # el gasto, y las ventas y compras IC salen de él, no de `interco`. La
+    # venta de activo fijo sale de ingresos y gasto, como en cada empresa.
+    emp['AA']['2030-01'].update(ingreso_no_recurrente=8.0, costo_no_recurrente=3.0)
+    fila3 = {'ingresos': 900.0, 'costo_servicio': 20.0, 'gastos_operacion': 980.0}
+    c3 = {'eliminado_resultados': 160.0, 'eliminado_compras': 145.0}
+    g3 = ek._costo_funcion_grupo('2030-01', fila3, c3, emp, {})
+    assert g3['ic_ventas_facturas'] == 160.0 and g3['ic_compras_facturas'] == 145.0
+    assert g3['ic_eliminado'] == 160.0 and g3['ic_compras_eliminadas'] == 145.0
+    assert g3['costo_ic_directo'] == 90.0, 'el directo IC cabe en lo comprado'
+    assert g3['ingresos'] == 900.0 - 8.0
+    assert g3['otros_ingresos_no_recurrentes'] == 5.0
+    assert g3['costo_servicio'] + g3['gastos_operacion'] == 1000.0 - 3.0
+    assert g3['ic_desfase_facturas'] == 15.0 and g3['ic_fuera_de_cuentas'] == 145.0 - 150.0
     # si una empresa no trae costo por función, el Grupo tampoco
     emp['BB']['2030-01'].pop('origen_costo')
     assert ek._costo_funcion_grupo('2030-01', fila, c, emp, ic) == {}

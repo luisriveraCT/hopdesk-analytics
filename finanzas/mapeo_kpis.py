@@ -467,8 +467,20 @@ def fila_financiera(ini: str, anio: int, mes: int, datos=None,
         from detective_costos import costo_por_funcion
         cf = costo_por_funcion(saldos, cuentas, anio, mes, clasif_costos)
         total = costo + gastos
-        costo, gastos = cf['costo_servicio'], total - cf['costo_servicio']
+        # OTROS INGRESOS NO RECURRENTES. Vender un activo fijo o un inmueble no
+        # es ingreso del servicio: sale de los ingresos y —con el costo del
+        # activo vendido— del costo, y va a su propio renglón. Si se quedara
+        # en ingresos, la venta de un inmueble subía los ingresos de un mes un
+        # 37 % y el margen bruto con él. El EBIT, el EBITDA y la utilidad NO
+        # cambian (el renglón sigue dentro); el EBITDA recurrente lo excluye.
+        ing_nr, costo_nr = cf['ingreso_no_recurrente'], cf['costo_no_recurrente']
+        ing = ing - ing_nr
+        costo, gastos = cf['costo_servicio'], total - cf['costo_servicio'] - costo_nr
         funcion = {
+            'ingreso_no_recurrente': ing_nr,
+            'costo_no_recurrente': costo_nr,
+            'otros_ingresos_no_recurrentes': round(ing_nr - costo_nr, 2),
+            'ebitda_recurrente': ebit + dep - (ing_nr - costo_nr),
             'origen_costo': 'detective',
             'costo_antes_dya': cf['costo_antes_dya'],
             'dya_operativa': cf['dya_operativa'],

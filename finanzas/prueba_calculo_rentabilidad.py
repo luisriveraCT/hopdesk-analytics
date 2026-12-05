@@ -36,7 +36,9 @@ import mapeo_kpis as mk                                         # noqa: E402
 import pruebas_detective_costos as pd                           # noqa: E402
 
 MESES = ('2030-01', '2030-02')
-ELIMINADO = 50.0          # intercompañía que "empareja" en el Grupo, inventada
+ELIMINADO = 50.0          # lo vendido entre empresas en el Grupo, inventado
+COMPRADO = 45.0           # lo comprado: la diferencia (5) va a su renglón
+FUERA = 3.0               # de lo comprado, lo registrado en cuentas sin marcar
 
 
 # Dos casos que el catálogo del detective no trae y la tabla sí tiene que
@@ -72,14 +74,17 @@ def _datos():
     for j, p in enumerate(MESES):
         filas = [series[e][j] for e in calculo]
         suma = lambda k: sum(f[k] for f in filas)       # noqa: E731
-        icd = min(suma('costo_ic_directo'), ELIMINADO)
+        icd = min(suma('costo_ic_directo'), COMPRADO)
+        dif = ELIMINADO - COMPRADO          # debajo de la operación
         g = {'periodo': p, 'origen_costo': 'detective',
              'ingresos': suma('ingresos') - ELIMINADO,
              'costo_servicio': suma('costo_servicio') - icd,
-             'ebitda': suma('ebitda'), 'ebit': suma('ebit'),
+             'ebitda': suma('ebitda') - dif, 'ebit': suma('ebit') - dif,
+             'ebitda_recurrente': suma('ebitda_recurrente') - dif,
              'depreciacion': suma('depreciacion'),
              'utilidad_neta': suma('utilidad_neta'),
-             'ic_eliminado': ELIMINADO, 'costo_ic_directo': icd,
+             'ic_eliminado': ELIMINADO, 'ic_compras_eliminadas': COMPRADO,
+             'ic_fuera_de_cuentas': FUERA, 'costo_ic_directo': icd,
              'mes_incompleto': p == '2030-02'}
         grupo.append(g)
         eliminacion[p] = cr.eliminacion_grupo(g)
@@ -103,7 +108,8 @@ def prueba_un_solo_renglon():
     por_r = {c['c']: c['r'] for c in calc['cuentas']}
     assert por_r['631'] == 'impuestos' and por_r['711'] == 'financiero'
     assert por_r['6181'] == 'costo_servicio' and por_r['6151'] == 'costo_servicio'
-    assert por_r['411'] == 'ingresos' and por_r['412'] == 'ingresos'
+    assert por_r['411'] == 'ingresos'
+    assert por_r['412'] == 'no_recurrentes', 'la venta de activo fijo no es ingreso'
     assert por_r['6153'] == 'dya', 'la D&A de oficina no va en el costo del servicio'
     assert por_r['81'] == 'financiero', 'lo de clase Otro va después de la operación'
     assert cuentas['81']['clase'] == 'OTRO'
@@ -127,8 +133,11 @@ def prueba_igual_que_lo_publicado():
             assert abs(r['utilidad_neta'] - er['utilidad_neta']) < 0.005, (r, er)
             # la D&A que se suma de vuelta es la que está dentro del costo
             assert r['mas_dya_costo'] > 0
-            assert abs(r['ebitda'] - (r['utilidad_bruta'] + r['gasto_operacion']
-                                      + r['mas_dya_costo'])) < 0.005
+            assert abs(r['ebitda_recurrente'] - (r['utilidad_bruta'] + r['gasto_operacion']
+                                                 + r['mas_dya_costo'])) < 0.005
+            assert abs(r['ebitda'] - (r['ebitda_recurrente'] + r['no_recurrentes'])) < 0.005
+            assert abs(r['no_recurrentes'] - 50 * factor * m) < 0.005, 'la venta de activo'
+            assert r['diferencia_ic'] == 0, 'una empresa no tiene diferencia IC'
 
 
 def prueba_grupo():
@@ -139,9 +148,16 @@ def prueba_grupo():
         assert abs(g['utilidad_neta'] - sum(x['utilidad_neta'] for x in emp)) < 0.005, \
             'consolidar movió la utilidad'
         assert abs(g['ingresos'] - (sum(x['ingresos'] for x in emp) - ELIMINADO)) < 0.005
+        assert abs(g['diferencia_ic'] - (ELIMINADO - COMPRADO)) < 0.005
+        # la diferencia va debajo de la operación, no dentro
+        assert abs(g['utilidad_operacion'] - (sum(x['utilidad_operacion'] for x in emp)
+                                              - (ELIMINADO - COMPRADO))) < 0.005
         assert not cr.comparar_con_publicado(g, series['__G__'][j])
         e = eliminacion[p]
-        assert abs(sum(e.values())) < 0.005, 'la eliminación no suma cero'
+        assert abs(sum(e[k] for k in cr.RENGLONES if k in e)) < 0.005, \
+            'la eliminación no suma cero'
+        assert e['gasto_operacion'] == COMPRADO - e['costo_servicio']
+        assert e['fuera_de_cuentas'] == FUERA
     assert not cr.verificar_contra_series(calculo, eliminacion, series, '__G__')
 
 

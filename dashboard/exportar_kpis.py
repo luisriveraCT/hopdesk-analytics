@@ -100,10 +100,15 @@ CAMPOS_DERIVADOS = (
     'origen_costo', 'costo_registrado', 'costo_antes_dya', 'dya_operativa',
     'costo_alta', 'costo_ic_directo', 'costo_ic_cuentas', 'costo_sin_clasificar',
     'partidas_no_recurrentes',
-    # Intercompañía del Grupo que no empareja, separada por causa (solo el
-    # consolidado los trae): ver serie_consolidada.
+    # Venta (y costo) de activo fijo e inmuebles: fuera de ingresos y costo, en
+    # su propio renglón, y el EBITDA sin ellos (ver mapeo_kpis.fila_financiera).
+    'ingreso_no_recurrente', 'costo_no_recurrente', 'otros_ingresos_no_recurrentes',
+    'ebitda_recurrente',
+    # Intercompañía del Grupo (solo el consolidado los trae): lo eliminado y lo
+    # que no empareja, por causa. Ver serie_consolidada.
     'ic_ventas_facturas', 'ic_compras_facturas', 'ic_eliminado',
-    'ic_fuera_de_cuentas', 'ic_desfase_facturas',
+    'ic_compras_eliminadas', 'ic_fuera_de_cuentas', 'ic_desfase_facturas',
+    'diferencia_ic',
 )
 
 # Campos que son TASAS y no importes. Van con seis decimales porque dos los
@@ -190,6 +195,10 @@ def serie_consolidada(fin, series_empresa):
             # utilidad, su ROE y su flujo salían muy por debajo de la suma de
             # sus empresas. Consolidar no crea ni destruye utilidad.
             'ebit': r['operacion'],
+            # Lo vendido menos lo comprado entre empresas del grupo: su propio
+            # renglón, DEBAJO de la operación (ya está en el EBT y en la
+            # utilidad, no en el EBIT ni en el EBITDA). Ver consolidacion.
+            'diferencia_ic': c.get('diferencia_ic', r.get('diferencia_ic')),
             'ebt': r['antes_impuestos'],
             'utilidad_neta': r['neta'],
             'activos_totales': b['activo'], 'pasivos_totales': b['pasivo'],
@@ -207,6 +216,9 @@ def serie_consolidada(fin, series_empresa):
             fila[k] = suma[k] if presente[k] else None
         fila.update(_costo_funcion_grupo(periodo, fila, c, series_empresa,
                                          fin.get('interco') or {}))
+        if 'otros_ingresos_no_recurrentes' in fila and fila.get('depreciacion') is not None:
+            fila['ebitda_recurrente'] = (fila['ebit'] + fila['depreciacion']
+                                         - fila['otros_ingresos_no_recurrentes'])
         # Apertura: el grupo conserva su balance y sus flujos van vacíos, igual
         # que cada empresa (ver mapeo_kpis.fila_financiera).
         if c.get('apertura'):
@@ -235,11 +247,17 @@ def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
         intercompañía que las empresas tenían en su costo del servicio (sin
         pasar de lo que el consolidado eliminó);
       · gasto = (costo + gasto del consolidado) − costo del servicio.
-    Y la diferencia intercompañía, en bruto y por causa (no se ajusta):
+    El consolidado elimina TODO lo vendido al grupo de los ingresos y TODO lo
+    comprado al grupo del costo y el gasto; lo que no empareja va en su propio
+    renglón (`diferencia_ic`, debajo de la operación). Aquí se publica, por
+    causa:
       · ic_desfase_facturas = ventas IC facturadas − compras IC facturadas
-        (lo que un lado facturó y el otro aún no registra: desfase probable);
+        (= diferencia_ic; lo explica el cuadre por pareja);
       · ic_fuera_de_cuentas = compras IC facturadas − costo IC en cuentas
-        marcadas IC (el comprador lo registró en otra cuenta: estructural).
+        marcadas IC (el comprador lo registró en otra cuenta: se elimina del
+        gasto y se publica para que se corrija con una regla).
+    La venta y el costo de activo fijo salen de ingresos y gasto, igual que en
+    cada empresa, a «otros ingresos no recurrentes».
     Si alguna empresa no trae costo por función, el Grupo tampoco: mezclar
     criterios daría un margen que no es ninguno de los dos.
     """
@@ -249,18 +267,29 @@ def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
         return {}
     suma = lambda k: sum(f.get(k) or 0.0 for f in filas)       # noqa: E731
     eliminado = c.get('eliminado_resultados') or 0.0
-    ic_directo = min(suma('costo_ic_directo'), eliminado)
+    # Lo que el consolidado quitó del costo y el gasto: todas las compras al
+    # grupo. Un finanzas.json anterior solo traía `eliminado_resultados`, que
+    # entonces era el mismo número para los dos lados.
+    compras_elim = c.get('eliminado_compras', eliminado) or 0.0
+    ic_directo = min(suma('costo_ic_directo'), compras_elim)
+    ing_nr, costo_nr = suma('ingreso_no_recurrente'), suma('costo_no_recurrente')
     total = (fila.get('costo_servicio') or 0.0) + (fila.get('gastos_operacion') or 0.0)
     cs = suma('costo_servicio') - ic_directo
-    ventas = sum(((interco.get(e) or {}).get(periodo) or {}).get('ingresos') or 0.0
-                 for e in interco)
-    compras = sum(((interco.get(e) or {}).get(periodo) or {}).get('gastos') or 0.0
-                  for e in interco)
+    # Ventas y compras IC del mes: las del consolidado, que es lo que de verdad
+    # se eliminó; las de `interco` solo si el consolidado no las trae.
+    ventas = eliminado if 'eliminado_compras' in c else sum(
+        ((interco.get(e) or {}).get(periodo) or {}).get('ingresos') or 0.0 for e in interco)
+    compras = compras_elim if 'eliminado_compras' in c else sum(
+        ((interco.get(e) or {}).get(periodo) or {}).get('gastos') or 0.0 for e in interco)
     return {
         'origen_costo': 'detective',
         'costo_registrado': fila.get('costo_servicio'),
+        'ingresos': (fila.get('ingresos') or 0.0) - ing_nr,
+        'ingreso_no_recurrente': ing_nr,
+        'costo_no_recurrente': costo_nr,
+        'otros_ingresos_no_recurrentes': round(ing_nr - costo_nr, 2),
         'costo_servicio': cs,
-        'gastos_operacion': total - cs,
+        'gastos_operacion': total - cs - costo_nr,
         'costo_antes_dya': suma('costo_antes_dya') - ic_directo,
         'dya_operativa': suma('dya_operativa'),
         # Lo intercompañía del costo del servicio se clasificó con reglas de
@@ -273,6 +302,7 @@ def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
         'ic_ventas_facturas': ventas,
         'ic_compras_facturas': compras,
         'ic_eliminado': eliminado,
+        'ic_compras_eliminadas': compras_elim,
         'ic_desfase_facturas': ventas - compras,
         'ic_fuera_de_cuentas': compras - suma('costo_ic_cuentas'),
     }
@@ -792,9 +822,7 @@ def main():
     # solo las de fábrica: lo que no reconozcan queda en gasto y se cuenta
     # como "sin clasificar", nunca se adivina.
     import detective_costos as dc
-    reglas_costos = (dc.validar_reglas(pol.reglas_costos)
-                     + dc.reglas_de_financiadores(
-                         dc.validar_financiadores(pol.contrapartes_financiamiento)))
+    reglas_costos = dc.reglas_del_cliente(pol)
     print(f'  costo por función: {len(pol.reglas_costos)} reglas del cliente, '
           f'versión {dc.version_reglas(reglas_costos)}')
     aviso_ptu = ('Desde dic-2026 la PTU se presenta como gasto de personal, arriba '

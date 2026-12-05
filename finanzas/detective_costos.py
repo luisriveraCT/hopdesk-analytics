@@ -187,8 +187,11 @@ LIMITACIONES = [
     'Desde dic-2026 la PTU se presenta como gasto de personal, arriba del '
     'EBITDA (antes iba junto con el impuesto a la utilidad). Todo el histórico '
     'se recalcula con el mismo criterio.',
-    'Las partidas no recurrentes (venta y costo de activo fijo, no deducibles) '
-    'se quedan dentro del EBITDA y se revelan en su propio renglón.',
+    'La venta de activo fijo o de inmuebles, con el costo de lo vendido, sale de '
+    'los ingresos y de la utilidad bruta y va a su propio renglón, «otros '
+    'ingresos no recurrentes». Se publican dos EBITDA: el EBITDA, que lo '
+    'incluye, y el EBITDA recurrente, que no. Los gastos no deducibles son '
+    'gasto de operación y se revelan aparte.',
     'El margen bruto se presenta por función: incluye la depreciación de los '
     'activos con que se presta el servicio (subcategoría "operativa"). El margen '
     'antes de esa depreciación se reporta aparte con su propio nombre; el EBITDA '
@@ -199,9 +202,15 @@ LIMITACIONES = [
     'Cada empresa se lee con su intercompañía adentro (su estado propio). Solo '
     'el Grupo la elimina. Las empresas que venden casi todo al grupo tienen un '
     'margen que refleja el precio interno, no el mercado.',
-    'El ingreso intercompañía sale de facturas (subtotal, sin IVA) y el costo '
-    'intercompañía de las cuentas marcadas como IC en el mayor; lo que no '
-    'empareja se presenta aparte y no se ajusta.',
+    'El Grupo elimina todo lo que una empresa le facturó a otra (facturas de '
+    'venta, subtotal sin IVA) de los ingresos, y todo lo que la otra le compró '
+    '(facturas de compra) del costo y del gasto: del costo del servicio lo que '
+    'las cuentas IC tienen ahí y el resto del gasto de operación, incluidas las '
+    'compras IC registradas en cuentas sin marcar, que se publican aparte. Lo '
+    'vendido menos lo comprado no se reparte: va en su propio renglón, '
+    '«diferencia intercompañía por conciliar», debajo de la utilidad de '
+    'operación, y el cuadre por pareja y mes del paso 9 lo explica factura por '
+    'factura.',
     'Los intereses entre empresas del grupo no se eliminan del renglón '
     'financiero en v1: el neto del Grupo es correcto, pero ingresos y gastos '
     'financieros brutos incluyen ambos lados.',
@@ -819,21 +828,22 @@ def resumen_grupo(filas: List[Dict], ic_ingresos: Dict[str, float],
                   corte: str = None) -> Dict[str, Dict]:
     """{periodo: renglones} del Grupo sin intercompañía.
 
-    MISMA CONSOLIDACIÓN QUE EL TABLERO (consolidacion.consolidar): se elimina
-    lo que EMPAREJA —el mínimo entre lo que las empresas se facturaron (ventas
-    IC) y lo que registraron como compra IC— de los ingresos y del costo, así
-    que la utilidad del Grupo es exactamente la suma de las de las empresas.
+    MISMA CONSOLIDACIÓN QUE EL TABLERO (consolidacion.consolidar): sale TODO
+    lo que las empresas se facturaron (ventas IC) de los ingresos y TODO lo que
+    registraron como compra IC del costo; lo vendido menos lo comprado va en su
+    propio renglón, `diferencia_ic`, debajo de la operación. La utilidad del
+    Grupo sigue siendo exactamente la suma de las de las empresas.
     Lo único que este módulo agrega es EN QUÉ RENGLÓN del costo se elimina:
       · primero el costo intercompañía que las cuentas IC tienen como costo
-        directo (sin pasar de lo emparejado);
-      · el resto de lo emparejado, del gasto de operación.
+        directo (sin pasar de lo comprado);
+      · el resto de lo comprado, del gasto de operación.
     Es lo mismo que hace exportar_kpis._costo_funcion_grupo, para que la hoja y
     el tablero no puedan dar dos cifras distintas.
 
-    Lo que NO empareja no se ajusta ni se mete en un renglón del estado: se
-    informa aparte, en bruto y por causa:
-      · ic_desfase_facturas = ventas IC − compras IC facturadas (desfase
-        probable: un lado facturó y el otro aún no registra);
+    Lo que NO empareja no se reparte en ingresos ni en gastos: va a su renglón
+    y se informa además por causa:
+      · ic_desfase_facturas = ventas IC − compras IC facturadas (= el renglón;
+        lo explica el cuadre por pareja, cuadre_intercompania);
       · ic_fuera_de_cuentas = compras IC facturadas − costo IC en cuentas
         marcadas IC (el comprador lo registró en otra cuenta: estructural);
       · ic_sin_conciliar = la suma de ambas = ventas IC − costo IC en cuentas.
@@ -858,13 +868,19 @@ def resumen_grupo(filas: List[Dict], ic_ingresos: Dict[str, float],
         ic_cuentas = sum(ic_cat.values())
         compras_p = (ic_compras or {}).get(p, {})
         ic_comp = sum(compras_p.values()) if ic_compras is not None else ic_cuentas
-        emparejada = min(ic_ing, ic_comp)
-        elim_cd = min(ic_cat.get('costo_directo', 0.0), emparejada)
+        elim_cd = min(ic_cat.get('costo_directo', 0.0), ic_comp)
         neto = dict(cat)
-        neto['ingreso'] = cat.get('ingreso', 0.0) - emparejada
+        neto['ingreso'] = cat.get('ingreso', 0.0) - ic_ing
         neto['costo_directo'] = cat.get('costo_directo', 0.0) + elim_cd
-        neto['gasto_operacion'] = cat.get('gasto_operacion', 0.0) + (emparejada - elim_cd)
+        neto['gasto_operacion'] = cat.get('gasto_operacion', 0.0) + (ic_comp - elim_cd)
         r = _renglones(neto)
+        # Lo vendido menos lo comprado: debajo de la operación, en la utilidad.
+        dif = ic_ing - ic_comp
+        r['diferencia_ic'] = round(dif, 2)
+        r['utilidad_neta'] += dif
+        r['margen_neto_pct'] = (r['utilidad_neta'] / r['ingresos']
+                                if r['ingresos'] > 0 else None)
+        emparejada = min(ic_ing, ic_comp)
         r.update(_financiero_bruto(fs))
         r['ic_ingresos'] = round(ic_ing, 2)
         r['ic_compras_facturas'] = round(ic_comp, 2)
@@ -995,14 +1011,26 @@ def costo_por_funcion(saldos: List[Dict], cuentas: Dict[str, Dict], anio: int,
       costo_alta          parte de costo_servicio con confianza alta/confirmada
       costo_ic_directo    parte de costo_servicio que es intercompañía
       costo_ic_cuentas    todo el costo IC del mes en cuentas marcadas IC
+      costo_ic_costo      la parte de costo_ic_cuentas en cuentas de clase
+                          Costo (el resto está en clase Gasto): así el
+                          consolidado contable lo elimina de su renglón
       sin_clasificar      lo que ninguna regla reconoce (dentro de gastos)
       no_recurrentes      partidas no recurrentes dentro de la operación
                           (venta y costo de activo fijo, no deducibles);
-                          + = restan. Solo se revelan: siguen en el EBITDA.
+                          + = restan. Solo se revelan.
+      ingreso_no_recurrente  lo que una cuenta de clase Ingreso marcada no
+                          recurrente aportó (venta de activo fijo o de un
+                          inmueble); + = ingreso
+      costo_no_recurrente    lo de las cuentas de clase Costo marcadas no
+                          recurrentes (el costo del activo vendido); + = costo
+    Las dos últimas salen de «ingresos» y del costo y van a su propio renglón,
+    «Otros ingresos no recurrentes» (ver mapeo_kpis.fila_financiera). Los
+    gastos no deducibles NO: son gasto de operación, aunque se revelen.
     """
     out = dict.fromkeys(('costo_servicio', 'costo_antes_dya', 'dya_operativa',
                          'costo_alta', 'costo_ic_directo', 'costo_ic_cuentas',
-                         'sin_clasificar', 'no_recurrentes'), 0.0)
+                         'costo_ic_costo', 'sin_clasificar', 'no_recurrentes',
+                         'ingreso_no_recurrente', 'costo_no_recurrente'), 0.0)
     for s in saldos:
         if s['anio'] != anio or s['mes'] != mes or s.get('es_apertura'):
             continue
@@ -1012,6 +1040,10 @@ def costo_por_funcion(saldos: List[Dict], cuentas: Dict[str, Dict], anio: int,
                 and cta.get('clase') in ('INGRESO', 'COSTO', 'GASTO')):
             # dentro de la operación, en su propio renglón (+ = resta)
             out['no_recurrentes'] += s['debe'] - s['haber']
+            if cta['clase'] == 'INGRESO':
+                out['ingreso_no_recurrente'] += s['haber'] - s['debe']
+            elif cta['clase'] == 'COSTO':
+                out['costo_no_recurrente'] += s['debe'] - s['haber']
         if not c or not cta or cta.get('clase') not in ('COSTO', 'GASTO'):
             continue
         if cta['clase'] == 'GASTO' and es_impuesto_a_la_utilidad(s['codigo'], cuentas):
@@ -1019,6 +1051,8 @@ def costo_por_funcion(saldos: List[Dict], cuentas: Dict[str, Dict], anio: int,
         m = s['debe'] - s['haber']
         if c['es_intercompania'] and c['categoria'] != 'ingreso':
             out['costo_ic_cuentas'] += m
+            if cta['clase'] == 'COSTO':
+                out['costo_ic_costo'] += m
         directo = c['categoria'] == 'costo_directo'
         dya_op = c['categoria'] == 'dya' and c['subcategoria'] == 'operativa'
         if c['categoria'] == 'sin_clasificar':
@@ -1051,6 +1085,17 @@ def verificar_utilidad(filas: List[Dict], utilidad_er: Dict[str, float],
 
 
 REGLAS_FABRICA_VALIDADAS = validar_reglas(REGLAS_FABRICA)
+
+
+def reglas_del_cliente(politica) -> List[Dict]:
+    """Las reglas del cliente ya validadas, más las de sus contrapartes de
+    financiamiento. UNA sola forma de armarlas: la usan los indicadores y la
+    consolidación, y si cada quien las armara a su modo el costo
+    intercompañía que elimina el consolidado y el que reparte el tablero
+    podrían salir de reglas distintas."""
+    return (validar_reglas(politica.reglas_costos)
+            + reglas_de_financiadores(
+                validar_financiadores(politica.contrapartes_financiamiento)))
 
 
 # ---------------------------------------------------------------------------

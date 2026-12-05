@@ -13,21 +13,28 @@ Los renglones se arman con EXACTAMENTE los mismos criterios con que se publican
 las cifras del tablero (mapeo_kpis.fila_financiera), así que la tabla no puede
 contar otra historia:
 
-  ingresos         cuentas de clase Ingreso
+  ingresos         cuentas de clase Ingreso (sin las no recurrentes)
   costo_servicio   costo + gasto que el detective reconoce como costo directo o
                    como D&A operativa (detective_costos.costo_por_funcion)
   dya              el resto de la D&A del gasto (mapeo_kpis.es_depreciacion_gasto)
   gasto_operacion  el resto del costo y el gasto
+  no_recurrentes   «otros ingresos no recurrentes»: las cuentas de clase
+                   Ingreso o Costo que las reglas marcan no recurrentes (venta
+                   de activo fijo o de un inmueble, y el costo de lo vendido)
+  diferencia_ic    solo en el Grupo: lo vendido menos lo comprado entre
+                   empresas del grupo (ver consolidacion), debajo de la operación
   financiero       clases Financiero y Otro (van después de la operación)
   impuestos        el impuesto a la utilidad, que se saca del gasto
 
 y los subtotales salen de sumar renglones:
 
   utilidad bruta        = ingresos − costo del servicio
-  EBITDA                = utilidad bruta − gasto de operación
+  EBITDA recurrente     = utilidad bruta − gasto de operación
                           + la D&A que va dentro del costo del servicio
+  EBITDA                = EBITDA recurrente + otros ingresos no recurrentes
   utilidad de operación = EBITDA − D&A (toda: la del costo y la de fuera)
-  utilidad neta         = utilidad de operación − financiero − impuestos
+  utilidad neta         = utilidad de operación + diferencia intercompañía
+                          − financiero − impuestos
 
 El renglón «más: D&A dentro del costo del servicio» existe porque el margen
 bruto es por función —el costo de prestar el servicio incluye la depreciación
@@ -43,9 +50,10 @@ suma exactamente su padre.
 LA ELIMINACIÓN INTERCOMPAÑÍA
 ----------------------------
 La del Grupo es la que ya publica el tablero (exportar_kpis.serie_consolidada):
-lo que empareja sale de los ingresos, y del costo, primero del costo del
-servicio (sin pasar de lo que las empresas tenían ahí como intercompañía) y el
-resto del gasto de operación. La utilidad no se mueve.
+todo lo vendido al grupo sale de los ingresos; todo lo comprado al grupo sale
+del costo, primero del costo del servicio (lo que las empresas tenían ahí como
+intercompañía) y el resto del gasto de operación; y lo vendido menos lo
+comprado va a su propio renglón, `diferencia_ic`. La utilidad no se mueve.
 ===============================================================================
 """
 from __future__ import annotations
@@ -62,8 +70,8 @@ sys.path.insert(0, os.path.join(AQUI, 'erp'))
 from erp.clasificador_cuentas import es_impuesto_a_la_utilidad  # noqa: E402
 import mapeo_kpis as mk                                         # noqa: E402
 
-RENGLONES = ('ingresos', 'costo_servicio', 'gasto_operacion', 'dya',
-             'financiero', 'impuestos')
+RENGLONES = ('ingresos', 'costo_servicio', 'gasto_operacion', 'no_recurrentes',
+             'dya', 'diferencia_ic', 'financiero', 'impuestos')
 CLASES = ('INGRESO', 'COSTO', 'GASTO', 'FINANCIERO', 'OTRO')
 
 
@@ -79,6 +87,12 @@ def renglon_de_cuenta(codigo: str, cuentas: Dict[str, Dict], clasif: Dict[str, D
     if not cta or cta.get('es_acumulativa') or cta.get('clase') not in CLASES:
         return None
     clase = cta['clase']
+    c = clasif.get(codigo) or {}
+    # Venta de activo fijo o de un inmueble, y el costo de lo vendido: su
+    # propio renglón (mismo criterio que mapeo_kpis.fila_financiera). Los
+    # gastos no deducibles, aunque también son no recurrentes, son gasto.
+    if c.get('categoria') == 'no_recurrente' and clase in ('INGRESO', 'COSTO'):
+        return 'no_recurrentes', False
     if clase == 'INGRESO':
         return 'ingresos', False
     if clase in ('FINANCIERO', 'OTRO'):
@@ -86,7 +100,6 @@ def renglon_de_cuenta(codigo: str, cuentas: Dict[str, Dict], clasif: Dict[str, D
     if clase == 'GASTO' and es_impuesto_a_la_utilidad(codigo, cuentas):
         return 'impuestos', False
     es_dya = clase == 'GASTO' and mk.es_depreciacion_gasto(codigo, cuentas, criterio)
-    c = clasif.get(codigo) or {}
     en_costo = (c.get('categoria') == 'costo_directo'
                 or (c.get('categoria') == 'dya' and c.get('subcategoria') == 'operativa'))
     if en_costo:
@@ -159,11 +172,13 @@ def subtotales(tot: Dict[str, float], dya_costo: float) -> Dict[str, float]:
     efecto (negativo) de la D&A que va dentro del costo del servicio."""
     ub = tot['ingresos'] + tot['costo_servicio']
     mas_dya = -dya_costo
-    ebitda = ub + tot['gasto_operacion'] + mas_dya
+    ebitda_rec = ub + tot['gasto_operacion'] + mas_dya
+    ebitda = ebitda_rec + tot['no_recurrentes']
     dya_total = tot['dya'] + dya_costo
     uo = ebitda + dya_total            # la D&A ya viene con signo de costo
-    neta = uo + tot['financiero'] + tot['impuestos']
-    return {**tot, 'utilidad_bruta': ub, 'mas_dya_costo': mas_dya, 'ebitda': ebitda,
+    neta = uo + tot['diferencia_ic'] + tot['financiero'] + tot['impuestos']
+    return {**tot, 'utilidad_bruta': ub, 'mas_dya_costo': mas_dya,
+            'ebitda_recurrente': ebitda_rec, 'ebitda': ebitda,
             'dya_total': dya_total, 'utilidad_operacion': uo, 'utilidad_neta': neta}
 
 
@@ -171,8 +186,15 @@ def eliminacion_grupo(fila_grupo: Dict) -> Dict[str, float]:
     """La eliminación intercompañía de UN mes, por renglón y con signo de
     efecto, a partir de la fila del Grupo que publica el tablero."""
     e = fila_grupo.get('ic_eliminado') or 0.0
+    compras = fila_grupo.get('ic_compras_eliminadas')
+    compras = e if compras is None else compras
     icd = fila_grupo.get('costo_ic_directo') or 0.0
-    return {'ingresos': -e, 'costo_servicio': icd, 'gasto_operacion': e - icd}
+    # `fuera_de_cuentas` NO es un renglón: es la parte de la eliminación del
+    # gasto que el comprador registró en cuentas no marcadas como IC. Viaja
+    # aparte para que la tabla la muestre con su nombre.
+    return {'ingresos': -e, 'costo_servicio': icd, 'gasto_operacion': compras - icd,
+            'diferencia_ic': e - compras,
+            'fuera_de_cuentas': fila_grupo.get('ic_fuera_de_cuentas') or 0.0}
 
 
 def comparar_con_publicado(r: Dict[str, float], fila: Dict, tolerancia: float = 0.01) -> List[str]:
@@ -182,6 +204,7 @@ def comparar_con_publicado(r: Dict[str, float], fila: Dict, tolerancia: float = 
         ('ingresos', r['ingresos'], fila.get('ingresos')),
         ('costo_servicio', -r['costo_servicio'], fila.get('costo_servicio')),
         ('ebitda', r['ebitda'], fila.get('ebitda')),
+        ('ebitda_recurrente', r['ebitda_recurrente'], fila.get('ebitda_recurrente')),
         ('ebit', r['utilidad_operacion'], fila.get('ebit')),
         ('depreciacion', -r['dya_total'], fila.get('depreciacion')),
         ('utilidad_neta', r['utilidad_neta'], fila.get('utilidad_neta')),
@@ -201,8 +224,9 @@ def renglones_grupo(calculo: Dict[str, Dict], eliminacion: Dict[str, Dict],
         for k in RENGLONES:
             tot[k] += r[k]
         dya_costo -= r['mas_dya_costo']
-    for k, v in (eliminacion.get(periodo) or {}).items():
-        tot[k] += v or 0.0
+    elim = eliminacion.get(periodo) or {}
+    for k in RENGLONES:
+        tot[k] += elim.get(k) or 0.0
     return subtotales(tot, dya_costo)
 
 

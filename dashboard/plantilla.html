@@ -2053,6 +2053,9 @@ const I18N = {
     'fz.ingresos':'Ingresos','fz.costo':'Costo de ventas','fz.bruta':'Utilidad bruta',
     'fz.gastos':'Gastos de operación','fz.operacion':'Utilidad de operación',
     'fz.financiero':'Gastos financieros, neto','fz.otros':'Otros gastos, neto',
+    'fz.dific':'Diferencia intercompañía por conciliar (positiva suma)',
+    'fz.aviso.dific':'Lo que las empresas se vendieron y lo que se compraron no coincide por {v}: va en su propio renglón, debajo de la utilidad de operación, y no se reparte en ingresos ni gastos.',
+    'fz.aviso.cuadreic':'Facturación entre empresas sin cuadrar en estos meses: {det}. La eliminación intercompañía solo es exacta cuando las dos partes registran lo mismo en el mismo mes.',
     'fz.antes_imp':'Resultado antes de impuestos',
     'fz.impuestos':'Impuesto a la utilidad (ISR y PTU)','fz.neta':'Utilidad neta',
     'fz.tasa':'Tasa impositiva efectiva',
@@ -2199,8 +2202,9 @@ const I18N = {
     'rc.cs':'Costo del servicio (inferido)','rc.cs.n':'Deducido de cada cuenta por el detective',
     'rc.reg':'Costo de ventas registrado','rc.reg.n':'Tal como está en la contabilidad',
     'rc.sin':'Sin clasificar','rc.sin.n':'Cuentas que ninguna regla reconoce: quedan en gasto',
-    'rc.icfuera':'IC fuera de cuentas IC','rc.icfuera.n':'Compras entre empresas registradas en otras cuentas: estructural',
-    'rc.icdesfase':'IC en desfase de facturas','rc.icdesfase.n':'Facturado por una empresa y aún no registrado por la otra',
+    'rc.icfuera':'IC fuera de cuentas IC','rc.icfuera.n':'Compras entre empresas registradas en cuentas sin marcar: se eliminan del gasto; falta una regla',
+    'rc.icdesfase':'Diferencia intercompañía por conciliar','rc.icdesfase.n':'Lo vendido menos lo comprado entre empresas; renglón propio, debajo de la operación',
+    'rc.ebitdarec':'EBITDA recurrente','rc.ebitdarec.n':'Sin la venta de activo fijo ni de inmuebles',
     'rc.conf.badge':'Confianza del costo {v}',
     'rc.nota':'Cifra inferida por el detective de costos (reglas versión {v}). Estados Financieros muestra el costo tal como se registró en la contabilidad. Desde dic-2026 la PTU se presenta como gasto de personal, con todo el histórico recalculado igual.',
     'rc.ver':'Ver de dónde sale','rc.irreglas':'Revisar reglas',
@@ -2215,11 +2219,15 @@ const I18N = {
     'rt.col.concepto':'Concepto','rt.col.ic':'Eliminación IC','rt.col.grupo':'Grupo','rt.col.conf':'Confianza',
     'rt.r.ing':'Ingresos','rt.r.cs':'Costo del servicio (por función)','rt.r.ub':'Utilidad bruta',
     'rt.r.go':'Gasto de operación','rt.r.masdya':'más: D&A dentro del costo del servicio',
-    'rt.r.ebitda':'EBITDA','rt.r.nr':'de ella: partidas no recurrentes',
+    'rt.r.ebitda':'EBITDA','rt.r.ebitdarec':'EBITDA recurrente',
+    'rt.r.nr':'Otros ingresos no recurrentes (venta de activo fijo e inmuebles)',
+    'rt.r.dific':'Diferencia intercompañía por conciliar',
     'rt.r.dya':'Depreciación y amortización','rt.r.uo':'Utilidad de operación',
     'rt.r.fin':'Resultado financiero y otros','rt.r.imp':'Impuestos a la utilidad','rt.r.un':'Utilidad neta',
     'rt.sub.administrativa':'administrativa',
-    'rt.elim':'Eliminación intercompañía (lo que empareja)',
+    'rt.elim':'Eliminación intercompañía',
+    'rt.elim.fuera':'Compras entre empresas registradas en cuentas sin marcar como intercompañía',
+    'rt.elim.dif':'Lo vendido menos lo comprado entre empresas del grupo',
     'rt.origen.cliente':'regla del cliente','rt.origen.fabrica':'regla de fábrica',
     'rt.sinregla':'Sin regla: ninguna la reconoce','rt.ruta':'en el catálogo: {r}',
     'rt.cuadra':'Cuadra con el Estado de Resultados al peso: ingresos, costo del servicio, EBITDA y utilidad neta, en cada empresa y en el Grupo.',
@@ -2229,7 +2237,7 @@ const I18N = {
     'rt.incompleto':'Incluye meses que todavía no cierran ({m}): les falta el asiento de depreciación, así que el EBITDA sale más alto de lo que va a quedar.',
     'rt.sindatos':'Este tablero todavía no trae el cálculo por cuenta. Aparece en la siguiente actualización de datos.',
     'rc.cat.nr':'No recurrente',
-    'rc.nr':'Partidas no recurrentes','rc.nr.n':'Dentro del EBITDA; se revelan aparte (activo fijo, no deducibles)',
+    'rc.nr':'Otros ingresos no recurrentes','rc.nr.n':'Venta de activo fijo o de inmuebles: fuera de ingresos; dentro del EBITDA, fuera del EBITDA recurrente',
     'rc.cat.cd':'Costo directo','rc.cat.go':'Gasto de operación','rc.cat.dya':'D&A','rc.cat.fin':'Financiero',
     'rc.cat.otros':'Otros','rc.cat.imp':'Impuestos','rc.cat.ing':'Ingreso','rc.cat.sin':'Sin clasificar',
     'rc.conf.confirmada':'Confirmada','rc.conf.alta':'Alta','rc.conf.media':'Media','rc.conf.baja':'Baja',
@@ -2647,6 +2655,9 @@ const I18N = {
     'fz.ingresos':'Revenue','fz.costo':'Cost of sales','fz.bruta':'Gross profit',
     'fz.gastos':'Operating expenses','fz.operacion':'Operating profit',
     'fz.financiero':'Finance costs, net','fz.otros':'Other expenses, net',
+    'fz.dific':'Intercompany difference to reconcile (positive adds)',
+    'fz.aviso.dific':'What the companies sold to each other and what they bought do not match by {v}: it goes on its own line, below operating income, and is not spread over revenue or expenses.',
+    'fz.aviso.cuadreic':'Intercompany invoicing not reconciled in these months: {det}. The intercompany elimination is exact only when both sides book the same amount in the same month.',
     'fz.antes_imp':'Profit before tax',
     'fz.impuestos':'Income tax (ISR and profit sharing)','fz.neta':'Net profit',
     'fz.tasa':'Effective tax rate',
@@ -2793,8 +2804,9 @@ const I18N = {
     'rc.cs':'Cost of service (inferred)','rc.cs.n':'Inferred from each account by the detective',
     'rc.reg':'Recorded cost of sales','rc.reg.n':'As recorded in the books',
     'rc.sin':'Unclassified','rc.sin.n':'Accounts no rule recognizes: they stay in expenses',
-    'rc.icfuera':'IC outside IC accounts','rc.icfuera.n':'Purchases between companies booked in other accounts: structural',
-    'rc.icdesfase':'IC invoice timing gap','rc.icdesfase.n':'Invoiced by one company and not yet booked by the other',
+    'rc.icfuera':'IC outside IC accounts','rc.icfuera.n':'Purchases between companies booked in unflagged accounts: eliminated from expense; a rule is missing',
+    'rc.icdesfase':'Intercompany difference to reconcile','rc.icdesfase.n':'Sold minus bought between companies; its own line, below operating income',
+    'rc.ebitdarec':'Recurring EBITDA','rc.ebitdarec.n':'Without sales of fixed assets or property',
     'rc.conf.badge':'Cost confidence {v}',
     'rc.nota':'Figure inferred by the cost detective (rules version {v}). Financial Statements shows cost as recorded in the books. Since Dec-2026 employee profit sharing is presented as a personnel expense, with all history recalculated the same way.',
     'rc.ver':'See where it comes from','rc.irreglas':'Review rules',
@@ -2809,11 +2821,15 @@ const I18N = {
     'rt.col.concepto':'Line','rt.col.ic':'IC elimination','rt.col.grupo':'Group','rt.col.conf':'Confidence',
     'rt.r.ing':'Revenue','rt.r.cs':'Cost of service (by function)','rt.r.ub':'Gross profit',
     'rt.r.go':'Operating expense','rt.r.masdya':'plus: D&A inside cost of service',
-    'rt.r.ebitda':'EBITDA','rt.r.nr':'of which: non-recurring items',
+    'rt.r.ebitda':'EBITDA','rt.r.ebitdarec':'Recurring EBITDA',
+    'rt.r.nr':'Other non-recurring income (sale of fixed assets and property)',
+    'rt.r.dific':'Intercompany difference to reconcile',
     'rt.r.dya':'Depreciation and amortization','rt.r.uo':'Operating income',
     'rt.r.fin':'Financial result and other','rt.r.imp':'Income taxes','rt.r.un':'Net income',
     'rt.sub.administrativa':'administrative',
-    'rt.elim':'Intercompany elimination (matched)',
+    'rt.elim':'Intercompany elimination',
+    'rt.elim.fuera':'Purchases between companies booked in accounts not flagged as intercompany',
+    'rt.elim.dif':'Sold minus bought between group companies',
     'rt.origen.cliente':'client rule','rt.origen.fabrica':'built-in rule',
     'rt.sinregla':'No rule: none recognizes it','rt.ruta':'in the chart of accounts: {r}',
     'rt.cuadra':'Matches the Income Statement to the peso: revenue, cost of service, EBITDA and net income, for each company and the Group.',
@@ -2823,7 +2839,7 @@ const I18N = {
     'rt.incompleto':'Includes months that have not closed yet ({m}): the depreciation entry is missing, so EBITDA comes out higher than it will end up.',
     'rt.sindatos':'This dashboard does not include the account-level calculation yet. It appears with the next data refresh.',
     'rc.cat.nr':'Non-recurring',
-    'rc.nr':'Non-recurring items','rc.nr.n':'Inside EBITDA; disclosed separately (fixed assets, non-deductible)',
+    'rc.nr':'Other non-recurring income','rc.nr.n':'Sale of fixed assets or property: out of revenue; inside EBITDA, out of recurring EBITDA',
     'rc.cat.cd':'Direct cost','rc.cat.go':'Operating expense','rc.cat.dya':'D&A','rc.cat.fin':'Financial',
     'rc.cat.otros':'Other','rc.cat.imp':'Taxes','rc.cat.ing':'Revenue','rc.cat.sin':'Unclassified',
     'rc.conf.confirmada':'Confirmed','rc.conf.alta':'High','rc.conf.media':'Medium','rc.conf.baja':'Low',
@@ -5674,15 +5690,18 @@ function kpRentPintar(){
     {k: t('rc.cs'), v: fzMoneda(suma('costo_servicio')), n: t('rc.cs.n')},
     {k: t('rc.reg'), v: fzMoneda(suma('costo_registrado')), n: t('rc.reg.n')},
   ];
-  const nr = suma('partidas_no_recurrentes');
-  if (nr && Math.abs(nr) >= 1)
+  const nr = suma('otros_ingresos_no_recurrentes');
+  if (nr && Math.abs(nr) >= 1){
     tarjetas.push({k: t('rc.nr'), v: fzMoneda(nr), n: t('rc.nr.n')});
+    tarjetas.push({k: t('rc.ebitdarec'), v: fzMoneda(suma('ebitda_recurrente')),
+                   n: t('rc.ebitdarec.n')});
+  }
   const sin = suma('costo_sin_clasificar');
   if (sin && Math.abs(sin) >= 1)
     tarjetas.push({k: t('rc.sin'), v: fzMoneda(sin), n: t('rc.sin.n')});
   if (c === KPIS.clave_grupo){
     tarjetas.push({k: t('rc.icfuera'), v: fzMoneda(suma('ic_fuera_de_cuentas')), n: t('rc.icfuera.n')});
-    tarjetas.push({k: t('rc.icdesfase'), v: fzMoneda(suma('ic_desfase_facturas')), n: t('rc.icdesfase.n')});
+    tarjetas.push({k: t('rc.icdesfase'), v: fzMoneda(suma('diferencia_ic')), n: t('rc.icdesfase.n')});
   }
   const version = rcCostos().version || '—';
   cont.innerHTML = `
@@ -5731,17 +5750,22 @@ const RT_RENGLONES = [
   {id: 'utilidad_bruta',     k: 'rt.r.ub',     suma: ['ingresos', 'costo_servicio']},
   {id: 'gasto_operacion',    k: 'rt.r.go',     de: c => c.r === 'gasto_operacion', conf: true},
   {id: 'mas_dya_costo',      k: 'rt.r.masdya', de: c => c.r === 'costo_servicio' && c.d, signo: -1},
-  {id: 'ebitda',             k: 'rt.r.ebitda', suma: ['utilidad_bruta', 'gasto_operacion', 'mas_dya_costo']},
-  {id: 'no_recurrentes',     k: 'rt.r.nr',     de: c => c.cat === 'no_recurrente' && c.r !== 'financiero',
-   memo: true, conf: true},
+  {id: 'ebitda_recurrente',  k: 'rt.r.ebitdarec', suma: ['utilidad_bruta', 'gasto_operacion', 'mas_dya_costo']},
+  {id: 'no_recurrentes',     k: 'rt.r.nr',     de: c => c.r === 'no_recurrentes', conf: true},
+  {id: 'ebitda',             k: 'rt.r.ebitda', suma: ['ebitda_recurrente', 'no_recurrentes']},
   {id: 'dya_total',          k: 'rt.r.dya',    de: c => !!c.d, conf: true},
   {id: 'utilidad_operacion', k: 'rt.r.uo',     suma: ['ebitda', 'dya_total']},
+  /* Solo existe en el Grupo: no es cuenta de ninguna empresa, es lo vendido
+     menos lo comprado entre ellas (consolidacion.consolidar). */
+  {id: 'diferencia_ic',      k: 'rt.r.dific',  de: () => false},
   {id: 'financiero',         k: 'rt.r.fin',    de: c => c.r === 'financiero', conf: true},
   {id: 'impuestos',          k: 'rt.r.imp',    de: c => c.r === 'impuestos', conf: true},
-  {id: 'utilidad_neta',      k: 'rt.r.un',     suma: ['utilidad_operacion', 'financiero', 'impuestos']},
+  {id: 'utilidad_neta',      k: 'rt.r.un',     suma: ['utilidad_operacion', 'diferencia_ic', 'financiero', 'impuestos']},
 ];
-/* Lo que la eliminación intercompañía toca, y la clave con que viaja. */
-const RT_ELIM = ['ingresos', 'costo_servicio', 'gasto_operacion'];
+/* Lo que la eliminación intercompañía toca, y la clave con que viaja.
+   `fuera_de_cuentas` no es renglón: es la parte de la del gasto que el
+   comprador registró en cuentas sin marcar, y se abre con su nombre. */
+const RT_ELIM = ['ingresos', 'costo_servicio', 'gasto_operacion', 'diferencia_ic'];
 
 function rtCalculo(){ return rcCostos().calculo || null; }
 
@@ -5767,11 +5791,12 @@ function rtSumas(meses){
       for (const [i, v] of (calc[e].montos[m] || [])) s[i] += v;
     sumas[e] = s;
   }
-  const elim = {};
+  const elim = {fuera_de_cuentas: 0};
   for (const r of RT_ELIM) elim[r] = 0;
   for (const m of meses){
     const x = (rcCostos().eliminacion || {})[m] || {};
     for (const r of RT_ELIM) elim[r] += x[r] || 0;
+    elim.fuera_de_cuentas += x.fuera_de_cuentas || 0;
   }
   RT.cache = {clave, sumas, elim};
   return sumas;
@@ -5834,10 +5859,23 @@ function rtArbol(def, cols, meses){
   // no es un asiento de ninguna empresa, es lo que se quita al consolidar.
   const el = RT_ELIM.includes(def.id) ? RT.cache.elim[def.id] : 0;
   if (Math.abs(el) >= 0.005){
-    const n = rtNodo(`${def.id}/__ic`, t('rt.elim'), 1);
+    const n = rtNodo(`${def.id}/__ic`,
+                     def.id === 'diferencia_ic' ? t('rt.elim.dif') : t('rt.elim'), 1);
     n.ic = el;
     raiz.hijos.set('__ic', n);
     raiz.ic += el;
+    // Del gasto se elimina también lo comprado al grupo que el comprador
+    // registró en cuentas sin marcar: se abre aparte, con su nombre, para que
+    // no parezca que viene de las cuentas intercompañía.
+    const fuera = def.id === 'gasto_operacion' ? RT.cache.elim.fuera_de_cuentas : 0;
+    if (Math.abs(fuera) >= 0.005){
+      const f = rtNodo(`${def.id}/__ic/fuera`, t('rt.elim.fuera'), 2);
+      const resto = rtNodo(`${def.id}/__ic/cuentas`, t('rt.elim'), 2);
+      f.ic = fuera;
+      resto.ic = el - fuera;
+      n.hijos.set('cuentas', resto);
+      n.hijos.set('fuera', f);
+    }
   }
   return raiz;
 }
@@ -5952,6 +5990,7 @@ function rtPintar(){
     const pub = campo => rcSuma(c.id, meses, campo);
     const pares = [['rt.r.ing', tot.ingresos[j], pub('ingresos')],
                    ['rt.r.cs', tot.costo_servicio[j], pub('costo_servicio') === null ? null : -pub('costo_servicio')],
+                   ['rt.r.ebitdarec', tot.ebitda_recurrente[j], pub('ebitda_recurrente')],
                    ['rt.r.ebitda', tot.ebitda[j], pub('ebitda')],
                    ['rt.r.un', tot.utilidad_neta[j], pub('utilidad_neta')]];
     for (const [k, a, b] of pares){
@@ -6604,7 +6643,7 @@ function fzResultadosAgregados(ini, meses){
   if (ini === '__CONSOL__'){
     // El consolidado ya viene calculado por periodo, con las eliminaciones
     // aplicadas. Sumar sus meses es correcto: sigue siendo un flujo.
-    const campos = ['ingresos', 'costo', 'bruta', 'gastos', 'operacion',
+    const campos = ['ingresos', 'costo', 'bruta', 'gastos', 'operacion', 'diferencia_ic',
                     'financiero', 'otros', 'antes_impuestos', 'impuestos', 'neta'];
     const acc = {}; campos.forEach(c => acc[c] = 0);
     let hay = false;
@@ -6685,6 +6724,10 @@ function fzTablaResultados(ini, per, perPrev, r, p){
   h += fzFila(t('fz.bruta'), r.bruta, base, p && p.bruta, 'sub');
   h += fzFila(t('fz.gastos'), r.gastos, base, p && p.gastos);
   h += fzFila(t('fz.operacion'), r.operacion, base, p && p.operacion, 'sub');
+  // Solo el consolidado lo trae: lo vendido menos lo comprado entre empresas
+  // del grupo, en su propio renglón (consolidacion.consolidar).
+  if (r.diferencia_ic !== undefined)
+    h += fzFila(t('fz.dific'), r.diferencia_ic, base, p && p.diferencia_ic);
   h += fzFila(t('fz.financiero'), r.financiero, base, p && p.financiero);
   h += fzFila(t('fz.otros'), r.otros, base, p && p.otros);
   h += fzFila(t('fz.antes_imp'), r.antes_impuestos, base, p && p.antes_impuestos, 'sub');
@@ -6784,6 +6827,21 @@ function fzPintar(){
     if (sc.length)
       avisos.push({cls: 'fzsuma', txt: t('fz.aviso.sinconciliar', {n: sc.length,
         det: sc.map(x => `${x.a}↔${x.b} ${fzMoneda(x.monto)}`).join(' · ')})});
+    // La facturación entre empresas que no cuadra en los meses a la vista
+    // (finanzas/cuadre_intercompania), y su efecto: el renglón propio.
+    const dif = res && res.diferencia_ic;
+    if (dif && Math.abs(dif) >= 1)
+      avisos.push({cls: 'fzsuma', txt: t('fz.aviso.dific', {v: fzMoneda(dif)})});
+    const parejas = {};
+    for (const k of meses)
+      for (const x of (((FINANZAS.consolidado || {})[k] || {}).cuadre_ic || []))
+        if (x.estado === 'falla'){
+          const id = `${x.a}→${x.b}`;
+          (parejas[id] = parejas[id] || []).push(k);
+        }
+    const det = Object.entries(parejas).map(([id, ms]) => `${id} (${ms.join(', ')})`);
+    if (det.length)
+      avisos.push({cls: 'fzsuma', txt: t('fz.aviso.cuadreic', {det: det.join(' · ')})});
   }
   if (ini === '__GRUPO__')
     avisos.push({cls: 'fzsuma', txt: t('fz.aviso.suma', {pct: pctInterco()})});

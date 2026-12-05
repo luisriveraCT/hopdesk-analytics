@@ -432,11 +432,21 @@ def consolidar(anio, mes, empresas=None):
 
       · **Saldos entre empresas** (por cobrar / por pagar): de `eliminaciones()`,
         que empareja cuenta contra cuenta y solo quita la parte común.
-      · **Ingresos y gastos entre empresas**: de las facturas, donde la
-        contraparte está identificada por el registro intercompañía. Se elimina
-        el mismo importe de los ingresos de quien vendió y de los gastos de
-        quien compró, así que la utilidad del grupo no cambia — que es
-        precisamente la señal de que la eliminación está bien hecha.
+      · **Ingresos entre empresas**: TODO lo que una empresa del grupo le
+        facturó a otra (facturas de venta, subtotal), de los ingresos.
+      · **Costo y gasto entre empresas**: TODO lo que una empresa del grupo le
+        compró a otra (facturas de compra, subtotal). La parte que las cuentas
+        marcadas como intercompañía registran sale del renglón donde está (la
+        de clase Costo del costo, la de clase Gasto de los gastos); la que el
+        comprador registró en cuentas SIN marcar sale de los gastos, y se
+        publica aparte (`eliminado_fuera_de_cuentas`) para que se vea y se
+        corrija con una regla.
+      · **Lo vendido menos lo comprado** no se reparte ni se esconde: va en su
+        propio renglón, «diferencia intercompañía por conciliar», debajo de la
+        utilidad de operación. Es exactamente lo que el cuadre por pareja
+        (cuadre_intercompania) explica factura por factura, y se va a cero
+        cuando los dos lados registran lo mismo en el mismo mes. Con ese
+        renglón la utilidad del grupo sigue siendo la suma de las empresas.
       · **Capital**: NO se elimina nada. El usuario confirmó que ninguna empresa
         es dueña de otra; las cinco son hermanas con un solo propietario. Sin
         inversiones cruzadas no hay capital que eliminar ni participación
@@ -494,22 +504,26 @@ def consolidar(anio, mes, empresas=None):
     # consolidado reportaba 61,480,819 de ingresos cuando 17,514,783 de esos
     # eran facturas que las empresas se hicieron entre ellas — un 28% inflado.
     #
-    # Se elimina el MISMO importe de los ingresos de quien vendió y de los
-    # gastos de quien compró, así que la utilidad del grupo NO cambia. Esa es
-    # justamente la prueba de que la eliminación está bien hecha: consolidar no
-    # crea ni destruye utilidad, solo deja de contar dos veces la operación.
-    # SE ELIMINA LO QUE EMPAREJA, igual que con los saldos. Si el grupo facturó
-    # 52.6 millones entre sus empresas pero solo registró 41.6 de compras, lo
-    # que de verdad es una operación interna son los 41.6 comunes; los 11.0 de
-    # diferencia son facturas que un lado emitió y el otro no registró.
+    # Consolidar no crea ni destruye utilidad: la del grupo tiene que ser la
+    # suma de las empresas. Eliminar cada lado por su cuenta, SIN MÁS, la
+    # cambiaba por lo que no empareja — pasó en diciembre de 2024: salía 11
+    # millones peor, por tres importes redondos (7.5M, 3.0M y 0.5M) que el
+    # cuadre intercompañía muestra como facturas fechadas en otro mes.
     #
-    # Eliminar cada lado por su cuenta CAMBIARÍA la utilidad del grupo por esa
-    # diferencia, y consolidar no puede crear ni destruir utilidad. Pasó: en
-    # diciembre de 2024 la utilidad consolidada salía 11 millones peor que la
-    # suma de las empresas, y el descalce se descompone en tres importes
-    # redondos (7.5M, 3.0M y 0.5M) que delatan facturas sin registrar.
+    # Por eso se eliminó durante un tiempo solo el MÍNIMO de los dos lados.
+    # Cuadraba la utilidad, pero escondía el resto dentro de los ingresos o de
+    # los gastos del grupo, y además lo ponía siempre en gastos de operación
+    # aunque el costo intercompañía estuviera en el costo del servicio.
+    #
+    # YA NO SE ELIMINA EL MÍNIMO de los dos lados. Eliminar el mínimo dejaba
+    # el resto dentro del grupo sin decirlo: en noviembre de 2026 una empresa
+    # facturó a otra 17.3 M más de lo que la otra registró ese mes (eran
+    # facturas de enero a octubre fechadas distinto en cada lado), y esos
+    # 17.3 M quedaban como venta a terceros del grupo. Ahora sale todo el
+    # ingreso intercompañía y todo el costo intercompañía, cada uno de su
+    # renglón, y lo que no empareja se ve en su propio renglón.
     ic = _interco_resultados(cliente, anio, mes, inis)
-    comun = min(ic['ingresos'], ic['gastos'])
+    ic_costo, ic_gasto = _costo_ic_cuentas(cliente, anio, mes, inis)
     descalce = round(ic['ingresos'] - ic['gastos'], 2)
     # En el periodo de APERTURA no hay estado de resultados que consolidar (ver
     # estado_resultados): restarle la facturación interna de ese mes dejaba al
@@ -517,13 +531,22 @@ def consolidar(anio, mes, empresas=None):
     # Basta una: las que todavía no existían en esa fecha (NG nació en 2021) no
     # traen renglón de apertura, y con "todas" el periodo nunca se reconocía.
     apertura = any(p['resultados'].get('es_apertura') for p in por_empresa.values())
+    elim_ing, elim_compras = ic['ingresos'], ic['gastos']
     if apertura:
-        comun = descalce = 0.0
-    er['ingresos'] -= comun
-    er['gastos_operacion'] -= comun
+        elim_ing = elim_compras = ic_costo = ic_gasto = descalce = 0.0
+    # Lo comprado al grupo que el comprador registró en cuentas no marcadas
+    # como IC (puede salir negativo si las cuentas IC traen más que las
+    # facturas). Sale de los gastos: es costo intercompañía aunque la regla no
+    # lo vea. Se publica aparte, no se esconde en los gastos.
+    fuera = round(elim_compras - ic_costo - ic_gasto, 2)
+    diferencia_ic = round(elim_ing - elim_compras, 2)
+    er['ingresos'] -= elim_ing
+    er['costo'] -= ic_costo
+    er['gastos_operacion'] -= ic_gasto + fuera
     er['utilidad_bruta'] = er['ingresos'] - er['costo']
     er['utilidad_operacion'] = er['utilidad_bruta'] - er['gastos_operacion']
-    er['resultado_antes_impuestos'] = (er['utilidad_operacion']
+    er['diferencia_ic'] = diferencia_ic
+    er['resultado_antes_impuestos'] = (er['utilidad_operacion'] + diferencia_ic
                                        - er['resultado_financiero'] - er['otros'])
     er['utilidad_neta'] = er['resultado_antes_impuestos'] - er['impuestos']
 
@@ -537,10 +560,18 @@ def consolidar(anio, mes, empresas=None):
         # rubro dejaría de sumar el total del estado por la diferencia.
         'eliminado_activo': round(elim_activo, 2),
         'eliminado_pasivo': round(elim_pasivo, 2),
-        'eliminado_resultados': round(comun, 2),
+        # Lo que se quitó de los ingresos (todo lo vendido al grupo) y del
+        # costo y del gasto (todo lo comprado al grupo), por dónde salió.
+        'eliminado_resultados': round(elim_ing, 2),
+        'eliminado_compras': round(elim_compras, 2),
+        'eliminado_costo': round(ic_costo, 2),
+        'eliminado_gasto': round(ic_gasto, 2),
+        'eliminado_fuera_de_cuentas': fuera,
+        # Vendido − comprado: su propio renglón, debajo de la operación.
+        'diferencia_ic': diferencia_ic,
         # El descalce de facturación intercompañía NO se ajusta: se revela.
-        # Es facturación que un lado emitió y el otro no registró, y quien lo
-        # tiene que resolver es contabilidad, no este código.
+        # Hoy es el mismo número que la diferencia; se conserva con su nombre
+        # porque así lo leen los avisos de cada empresa.
         'descalce_facturacion': descalce,
         'sin_conciliar': elim['sin_conciliar'],
         'descuadre': round(bal['activo'] - (bal['pasivo'] + bal['capital_contable']
@@ -563,21 +594,67 @@ def _interco_resultados(cliente, anio, mes, inis):
     otra es lo que esa otra le compró. Se midió la reciprocidad en 0.1%, así
     que eliminar cada lado por su cuenta deja la utilidad prácticamente igual.
     """
+    from cuadre_intercompania import contraparte_ic
     mapa = cliente.mapa_interco()
     tot = {'ingresos': 0.0, 'gastos': 0.0}
     for ini in inis:
         for tipo, campo in (('venta', 'ingresos'), ('compra', 'gastos')):
-            ruta = os.path.join(DATOS_ERP, f'facturas_{ini}_{tipo}.json')
-            if not os.path.exists(ruta):
-                continue
-            with open(ruta, encoding='utf-8') as f:
-                docs = json.load(f)
-            for d in docs:
-                if (d.get('clase_documento') != 'normal'
+            for d in _facturas(ini, tipo):
+                if (d.get('clase_documento') != 'normal' or d.get('cancelada')
                         or d.get('anio') != anio or d.get('mes') != mes):
                     continue
-                rfc = (d.get('rfc') or '').strip().upper()
-                cc = (d.get('contraparte_id') or '').strip().upper()
-                if mapa.get(rfc) or mapa.get(f'{ini}:{cc}'):
+                otra = contraparte_ic(ini, d, mapa)
+                if otra and otra != ini:
                     tot[campo] += d.get('subtotal') or 0.0
     return {k: round(v, 2) for k, v in tot.items()}
+
+
+# Lo que se lee una vez por corrida y no por periodo: la consolidación se pide
+# mes por mes, y releer 90 MB de facturas y reclasificar cinco catálogos en
+# cada uno multiplicaba el tiempo por el número de periodos. La clave lleva la
+# fecha del archivo, así que una extracción nueva no se confunde con la vieja.
+_CACHE = {}
+
+
+def _facturas(ini, tipo):
+    ruta = os.path.join(DATOS_ERP, f'facturas_{ini}_{tipo}.json')
+    if not os.path.exists(ruta):
+        return []
+    clave = ('fact', ruta, os.path.getmtime(ruta))
+    if clave not in _CACHE:
+        with open(ruta, encoding='utf-8') as f:
+            _CACHE[clave] = json.load(f)
+    return _CACHE[clave]
+
+
+def _clasificacion(cliente, ini):
+    """(cuentas, saldos, clasificación del detective) de una empresa."""
+    import detective_costos as dc
+    import mapeo_kpis as mk
+    rs = os.path.join(DATOS_ERP, f'saldos_{ini}.json')
+    if not os.path.exists(rs):
+        return None
+    reglas = dc.reglas_del_cliente(cliente.politica)
+    clave = ('clasif', ini, os.path.getmtime(rs), dc.version_reglas(reglas), cliente.normas)
+    if clave not in _CACHE:
+        cuentas, saldos = mk.cargar_empresa(ini)
+        _CACHE[clave] = (cuentas, saldos, dc.clasificar_catalogo_resultados(
+            cuentas, ini, reglas, cliente.normas))
+    return _CACHE[clave]
+
+
+def _costo_ic_cuentas(cliente, anio, mes, inis):
+    """(costo IC en cuentas de clase Costo, en cuentas de clase Gasto) del
+    grupo en un mes: lo que las cuentas que las reglas marcan como
+    intercompañía registran. Es el MISMO número que el tablero publica por
+    empresa como `costo_ic_cuentas` (detective_costos.costo_por_funcion)."""
+    from detective_costos import costo_por_funcion
+    costo = gasto = 0.0
+    for ini in inis:
+        x = _clasificacion(cliente, ini)
+        if x is None:
+            continue
+        cf = costo_por_funcion(x[1], x[0], anio, mes, x[2])
+        costo += cf['costo_ic_costo']
+        gasto += cf['costo_ic_cuentas'] - cf['costo_ic_costo']
+    return round(costo, 2), round(gasto, 2)

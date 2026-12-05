@@ -208,11 +208,26 @@ def pruebas_sobre_datos_reales():
                   or abs(bal_dic['activo']) < 1000)
 
     seccion('Consolidación')
-    for (a, m) in [(2024, 6), (2024, 12), (2025, 6), (2025, 12), (2026, 6), (2026, 9)]:
+    import cuadre_intercompania as ci
+    import repositorio as repo
+    _cli = repo.cliente_actual(repo.almacen_por_defecto())
+    cuadre_mes = ci.por_mes(ci.cuadre(ci.cargar(_cli, inis), '0000-00', '9999-99'))
+    for (a, m) in [(2024, 6), (2024, 12), (2025, 6), (2025, 12), (2026, 1), (2026, 6),
+                   (2026, 9), (2026, 11)]:
         c = co.consolidar(a, m, inis)
         etq = f'consolidado {a}-{m:02d}'
         check(f'{etq}: cuadra', abs(c['descuadre']) <= 1.0,
               f"descuadre {c['descuadre']:,.2f}")
+        # El renglón «diferencia intercompañía» es lo que el cuadre por pareja
+        # explica factura por factura: si no coinciden, uno de los dos cuenta
+        # facturas que el otro no ve.
+        esperado = (cuadre_mes.get(f'{a}-{m:02d}') or {}).get('diferencia', 0.0)
+        check(f'{etq}: la diferencia intercompañía es la del cuadre por pareja',
+              casi(c['diferencia_ic'], esperado, 1.0),
+              f"consolidado {c['diferencia_ic']:,.2f} vs cuadre {esperado:,.2f}")
+        check(f'{etq}: lo comprado al grupo sale completo del costo y el gasto',
+              casi(c['eliminado_compras'], c['eliminado_costo'] + c['eliminado_gasto']
+                   + c['eliminado_fuera_de_cuentas'], 1.0))
 
         sumas_ing = sumas_neta = 0.0
         for ini in inis:
@@ -421,9 +436,14 @@ def pruebas_sobre_kpis():
                 if fin_r and f.get('utilidad_neta') is not None:
                     check(f'{eti}: la utilidad neta coincide con el estado',
                           casi(f['utilidad_neta'], fin_r['neta'], tol=1.0))
+                # La venta de activo fijo o de un inmueble sale de los
+                # ingresos de rentabilidad y va a su propio renglón; el estado
+                # contable la deja en ingresos. Sumada, tiene que dar lo mismo.
                 if fin_r and f.get('ingresos') is not None:
-                    check(f'{eti}: los ingresos coinciden con el estado',
-                          casi(f['ingresos'], fin_r['ingresos'], tol=1.0))
+                    check(f'{eti}: los ingresos (más los no recurrentes) coinciden '
+                          f'con el estado',
+                          casi(f['ingresos'] + (f.get('ingreso_no_recurrente') or 0.0),
+                               fin_r['ingresos'], tol=1.0))
 
             # --- identidades contables. Si alguna se rompe, el número de
             # arriba y el de abajo de la misma pantalla se contradicen.

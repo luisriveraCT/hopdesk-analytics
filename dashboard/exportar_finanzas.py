@@ -147,11 +147,31 @@ def interco_por_periodo(cliente):
     return out
 
 
+def cuadre_ic_por_mes(empresas):
+    """{periodo: {'diferencia', 'sin_conciliar': [...]}}: lo que cada mes del
+    grupo trae sin cuadrar entre lo que una empresa facturó a otra y lo que la
+    otra le compró (ver finanzas/cuadre_intercompania). Viaja con cada mes
+    consolidado para que el tablero lo advierta: la eliminación intercompañía
+    solo es correcta si las dos partes cuadran."""
+    sys.path.insert(0, FINANZAS)
+    import cuadre_intercompania as ci
+    import repositorio as repo
+    cliente = repo.cliente_actual(repo.almacen_por_defecto())
+    res = ci.cuadre(ci.cargar(cliente, empresas), '0000-00', '9999-99')
+    return ci.por_mes(res)
+
+
 def consolidado_por_periodo(periodos, empresas):
     """El grupo consolidado en cada periodo, con las eliminaciones aplicadas."""
     sys.path.insert(0, FINANZAS)
     import consolidacion as co
     out, avisos = {}, []
+    try:
+        cuadre = cuadre_ic_por_mes(empresas)
+    except Exception as e:                                      # noqa: BLE001
+        avisos.append(f'No se pudo cuadrar la intercompañía ({type(e).__name__}): '
+                      f'el consolidado sale sin ese aviso.')
+        cuadre = {}
     for clave in periodos:
         a, m = (int(x) for x in clave.split('-'))
         try:
@@ -175,6 +195,9 @@ def consolidado_por_periodo(periodos, empresas):
                 'bruta': round(r['utilidad_bruta'], 2),
                 'gastos': round(r['gastos_operacion'], 2),
                 'operacion': round(r['utilidad_operacion'], 2),
+                # Su propio renglón, debajo de la operación: lo vendido menos
+                # lo comprado entre empresas del grupo (ver consolidacion).
+                'diferencia_ic': round(r.get('diferencia_ic', 0.0), 2),
                 'financiero': round(r['resultado_financiero'], 2),
                 'otros': round(r['otros'], 2),
                 'antes_impuestos': round(r['resultado_antes_impuestos'], 2),
@@ -185,8 +208,15 @@ def consolidado_por_periodo(periodos, empresas):
             'eliminado_activo': c['eliminado_activo'],
             'eliminado_pasivo': c['eliminado_pasivo'],
             'eliminado_resultados': c['eliminado_resultados'],
+            'eliminado_compras': c['eliminado_compras'],
+            'eliminado_costo': c['eliminado_costo'],
+            'eliminado_gasto': c['eliminado_gasto'],
+            'eliminado_fuera_de_cuentas': c['eliminado_fuera_de_cuentas'],
+            'diferencia_ic': c['diferencia_ic'],
             'descalce_facturacion': c['descalce_facturacion'],
             'sin_conciliar': c['sin_conciliar'],
+            # Las parejas que ese mes no cuadran (falla o desfase de un mes).
+            'cuadre_ic': (cuadre.get(clave) or {}).get('sin_conciliar', []),
             # El periodo de apertura solo tiene balance (ver estado_resultados).
             'apertura': bool(c.get('es_apertura')),
         }
