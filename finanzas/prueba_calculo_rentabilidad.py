@@ -50,8 +50,11 @@ FUERA = 30.0              # de lo comprado, lo registrado en cuentas sin marcar
 EXTRA = [pd._c('6153', 'Depreciacion - Mobiliario de Oficina', '615'),
          pd._c('8', 'Otros Ingresos y Gastos', acum=True),
          pd._c('81', 'Otros Gastos', '8'),
-         pd._c('512', 'Costo de Activo Fijo Vendido', '51')]
-MOVS_EXTRA = {'6153': (25, 0), '81': (6, 0), '512': (10, 0)}
+         pd._c('512', 'Costo de Activo Fijo Vendido', '51'),
+         # no deducible: no recurrente, pero gasto de operación (no sale)
+         pd._c('617', 'Gastos No Deducibles', '61', True),
+         pd._c('6171', 'Multas y Recargos', '617')]
+MOVS_EXTRA = {'6153': (25, 0), '81': (6, 0), '512': (10, 0), '6171': (4, 0)}
 
 
 def _empresa(ini, factor):

@@ -259,7 +259,8 @@ def prueba_saldos_en_el_paso_9():
 
     def fila(a, b, sa, sb):
         return {'a': a, 'b': b, 'saldo_a': sa, 'saldo_b': sb, 'diferencia': sa + sb}
-    r = {'confirmadas': [fila('AA', 'BB', 1_000_000.0, -999_000.0)],       # dentro
+    # dentro de 0.5 % aunque la diferencia (30 mil) pase del piso de mil
+    r = {'confirmadas': [fila('AA', 'BB', 10_000_000.0, -9_970_000.0)],
          'a_revisar': [fila('AA', 'CC', -2_967_487.24, 3_619_816.83),       # 18 %
                        fila('BB', 'CC', 900.0, 0.0),                        # bajo el piso
                        fila('BB', 'DD', 100_000_000.0, -100_600_000.0)]}    # 0.6 %
