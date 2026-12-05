@@ -284,21 +284,21 @@ def prueba_facturado_contra_ingresos():
     assert vd.fuera_de_banda({'2026-01': (100.0, 96.0)}) == [], 'con poca historia no se juzga'
 
 
-def prueba_indice_incremental():
+def prueba_indice_siempre_completo():
     cache = tempfile.mkdtemp()
     try:
         sap = SAP(copy.deepcopy(BASE))
         _, inf = _correr(sap, cache)
         assert inf['indice'] == 'completo (primera vez)' and sap.indices_completos == 1
-        # La corrida normal: solo lo nuevo, y un cambio en un mes viejo entra
-        # como póliza nueva (número mayor) y se detecta.
-        # número JUSTO siguiente al máximo visto (9): no se puede saltar ni una
+        # Cada corrida baja el índice COMPLETO; un cambio en un mes viejo entra
+        # como póliza nueva y se detecta.
         sap.polizas.append(_p(10, '2021-02-20', [('6100', 5, 0), ('1100', 0, 5)]))
         sap.bajadas.clear()
         _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=1))
-        assert inf['indice'] == 'incremental' and sap.indices_completos == 1, inf['indice']
+        assert inf['indice'] == 'completo' and sap.indices_completos == 2, inf['indice']
+        assert sap.incrementales == 0, 'ya no hay incremental'
         assert '2021-02' in sap.bajadas and ['2021-02', 'cambió en SAP'] in inf['bajados']
-        # Lo nuevo que no llega al número máximo de SAP: se cortó, no se sigue.
+        # No llega al número máximo de SAP: se cortó, no se sigue.
         sap.maximo_extra = 1
         try:
             _correr(sap, cache, FECHA + dt.timedelta(days=2))
@@ -306,20 +306,14 @@ def prueba_indice_incremental():
         except RuntimeError as e:
             assert 'se cortó' in str(e), e
         sap.maximo_extra = 0
-        # Una corrida incremental en medio NO reinicia la semana: el completo
-        # semanal se cuenta desde el último completo (día 0), no desde el día 5.
-        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=5))
-        assert inf['indice'] == 'incremental', inf['indice']
-        # El completo semanal: una página que una vez no trae un número ya visto
-        # se vuelve a pedir y pasa.
+        # Una página que una vez no trae un número ya visto se vuelve a pedir.
         sap.perder = {5: 1}
-        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=7))
-        assert inf['indice'] == 'completo (semanal)', inf['indice']
-        assert sap.perder == {5: 0}
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=3))
+        assert inf['indice'] == 'completo' and sap.perder == {5: 0}
         # Un número ya visto que NO vuelve (o algo se borró en SAP): se detiene.
         sap.perder = {6: 5}
         try:
-            _correr(sap, cache, FECHA + dt.timedelta(days=14))
+            _correr(sap, cache, FECHA + dt.timedelta(days=4))
             raise AssertionError('debió detenerse: falta una póliza ya vista')
         except RuntimeError as e:
             assert 'ya no aparecen' in str(e) and '6' in str(e), e
@@ -327,18 +321,23 @@ def prueba_indice_incremental():
         # Números repetidos: tampoco se sigue.
         sap.repetir = True
         try:
-            _correr(sap, cache, FECHA + dt.timedelta(days=14))
+            _correr(sap, cache, FECHA + dt.timedelta(days=4))
             raise AssertionError('debió detenerse: números repetidos')
         except RuntimeError as e:
             assert 'repetidos' in str(e), e
         sap.repetir = False
-        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=14))
-        assert inf['indice'] == 'completo (semanal)', inf['indice']
+        # Los huecos de numeración que ya existían no son falla (SAP comparte la
+        # numeración con otros documentos): solo un número que desaparece.
+        sap.polizas.append(_p(30, '2021-05-20', [('6100', 1, 0), ('1100', 0, 1)]))
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=5))
+        assert inf['indice'] == 'completo', 'el hueco 11..29 no es falla'
+        _, inf = _correr(sap, cache, FECHA + dt.timedelta(days=6))
+        assert inf['indice'] == 'completo', 'ni cuando ya estaba en la corrida anterior'
         # Si la corrida se cae a la mitad, el estado del índice NO avanza: la
         # siguiente no se salta lo que no se alcanzó a bajar.
         ruta = os.path.join(cache, 'indice_AA.json')
         antes = open(ruta, encoding='utf-8').read()
-        sap.polizas.append(_p(13, '2021-01-20', [('6100', 7, 0), ('1100', 0, 7)]))
+        sap.polizas.append(_p(31, '2021-01-20', [('6100', 7, 0), ('1100', 0, 7)]))
         sap.truncar['2021-01'] = 5
         try:
             _correr(sap, cache, FECHA + dt.timedelta(days=10))
@@ -389,8 +388,15 @@ def prueba_paginacion_por_llave():
     assert ses.maximo('JournalEntries', 'JdtNum') == 1300
     assert [f['JdtNum'] for f in ses.get_por_llave(
         'JournalEntries', 'JdtNum', ['JdtNum'], desde=1290)] == list(range(1291, 1301))
-    # get_todo sin filtro sobre pólizas: ya no compara contra /$count
+    # get_todo sin filtro: el conteo solo donde está probado. En pólizas (y en
+    # lo que no se ha medido) no se usa; en facturas sí, y su basura detiene.
     assert len(ses.get_todo('JournalEntries', select=['JdtNum'])) == 1300
+    assert len(ses.get_todo('BusinessPartners', select=['JdtNum'])) == 1300
+    try:
+        ses.get_todo('Invoices', select=['JdtNum'])
+        raise AssertionError('en facturas el conteo sí se comprueba')
+    except RuntimeError as e:
+        assert 'descarga incompleta' in str(e)
     # números que no avanzan: no se puede seguir por llave
     ses._get = lambda url, params=None, headers=None: Resp([{'JdtNum': 5}])
     try:
@@ -411,7 +417,7 @@ def prueba_paginacion_por_llave():
 def correr() -> bool:
     casos = [prueba_corridas_y_mes_viejo, prueba_truncamiento, prueba_apertura_cambia,
              prueba_completitud_saldo_sap, prueba_bitacora_dice_cuentas,
-             prueba_facturado_contra_ingresos, prueba_indice_incremental,
+             prueba_facturado_contra_ingresos, prueba_indice_siempre_completo,
              prueba_paginacion_por_llave]
     fallos = 0
     for p in casos:

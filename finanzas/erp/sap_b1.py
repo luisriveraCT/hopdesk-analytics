@@ -362,7 +362,7 @@ class SesionSAP:
         # reportó 387 pólizas en una empresa que tiene 221,998. Las pólizas se
         # bajan por llave y se controlan contra el número máximo (ver
         # indice_polizas), no con este conteo.
-        if verificar_total and not max_filas and not filtro and endpoint not in SIN_CONTEO:
+        if verificar_total and not max_filas and not filtro and endpoint in CONTEO_PROBADO:
             total = self.contar(endpoint)
             if total and total > 0 and total != len(filas):
                 raise RuntimeError(
@@ -371,8 +371,12 @@ class SesionSAP:
         return filas
 
 
-# Endpoints cuyo /$count NO da el total en este Service Layer (medido).
-SIN_CONTEO = {'JournalEntries'}
+# Endpoints cuyo /$count SÍ da el total en este Service Layer (medido: el
+# catálogo da 337 exacto y las facturas cuadraron en la extracción del
+# 4-dic-2026). En JournalEntries da basura con filtro y sin filtro (387 contra
+# 221,998), y tampoco es el mes en curso. Donde no está probado no se usa:
+# un conteo malo tumba descargas buenas.
+CONTEO_PROBADO = {'ChartOfAccounts', 'Invoices', 'PurchaseInvoices'}
 
 
 def _mensaje_error(r) -> str:
@@ -810,48 +814,28 @@ def indice_polizas(ses: SesionSAP, previo: Optional[Dict[str, List[int]]] = None
     return {k: sorted(v) for k, v in idx.items()}
 
 
-# EL ÍNDICE COMPLETO ES CARO; LO NUEVO ES BARATO. Una empresa grande tiene
-# cientos de miles de pólizas. Pero en SAP una póliza contabilizada no cambia
-# ni se borra: cualquier cambio, aunque sea de un mes de hace años, entra como
-# una póliza NUEVA con número (JdtNum) mayor que todas las anteriores. Así que
-# basta pedir las pólizas con número mayor al último visto. Y para no confiar
-# a ciegas en eso, lo nuevo se controla contra el número máximo de SAP, y una
-# vez por semana se baja el índice completo, que además comprueba que no falte
-# ningún número de los ya vistos.
-DIAS_INDICE_COMPLETO = 7
-
-
-def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None,
-                       dias_completo: int = DIAS_INDICE_COMPLETO) -> Tuple[Dict, str]:
-    """(estado nuevo del índice, cómo se obtuvo).
+# EL ÍNDICE SE BAJA COMPLETO EN CADA CORRIDA. Por llave es barato —medido
+# el 4-dic-2026: 221,998 pólizas en 58 s, 296,983 en 83 s, unos 2.5 min las
+# cinco empresas—, y así cada corrida comprueba también que no falte ningún
+# número de los ya vistos. Hubo una versión incremental (solo lo nuevo, el
+# completo cada semana) que dependía de /$count para saber si algo se había
+# borrado; ese conteo resultó basura en pólizas y la extracción se cayó en
+# las cinco empresas. Sin incremental no hay nada que contar.
+def indice_actualizado(ses: SesionSAP, estado: Optional[Dict], hoy_fecha=None
+                       ) -> Tuple[Dict, str]:
+    """(estado nuevo del índice, 'completo (primera vez)' | 'completo').
 
     estado = {'por_mes': {'AAAA-MM': [JdtNum]}, 'max_jdt', 'total', 'completo_en'}.
-    Cómo: 'completo (primera vez)' | 'completo (semanal)' | 'incremental'."""
+    El estado anterior solo sirve para comprobar que no falte ningún número
+    (ver indice_polizas)."""
     import datetime as _dt
     hoy_fecha = hoy_fecha or _dt.date.today()
-
-    def completo(motivo):
-        por_mes = indice_polizas(ses, (estado or {}).get('por_mes'))
-        todos = [n for v in por_mes.values() for n in v]
-        return ({'por_mes': por_mes, 'max_jdt': max(todos) if todos else 0,
-                 'total': len(todos), 'completo_en': hoy_fecha.isoformat()},
-                f'completo ({motivo})')
-
-    if not estado or 'por_mes' not in estado:
-        return completo('primera vez')
-    if (hoy_fecha - _dt.date.fromisoformat(estado['completo_en'])).days >= dias_completo:
-        return completo('semanal')
-    nuevas = ses.get_por_llave('JournalEntries', 'JdtNum', ['JdtNum', 'ReferenceDate'],
-                               desde=int(estado['max_jdt']))
-    _controlar(ses, [int(p['JdtNum']) for p in nuevas], int(estado['max_jdt']))
-    total = estado['total'] + len(nuevas)
-    por_mes = {k: list(v) for k, v in estado['por_mes'].items()}
-    for p in nuevas:
-        por_mes.setdefault((p.get('ReferenceDate') or '')[:7], []).append(int(p['JdtNum']))
-    por_mes = {k: sorted(v) for k, v in por_mes.items()}
-    maximo = max([estado['max_jdt']] + [int(p['JdtNum']) for p in nuevas])
-    return ({'por_mes': por_mes, 'max_jdt': maximo, 'total': total,
-             'completo_en': estado['completo_en']}, 'incremental')
+    previo = (estado or {}).get('por_mes')
+    por_mes = indice_polizas(ses, previo)
+    todos = [n for v in por_mes.values() for n in v]
+    return ({'por_mes': por_mes, 'max_jdt': max(todos) if todos else 0,
+             'total': len(todos), 'completo_en': hoy_fecha.isoformat()},
+            'completo' if previo else 'completo (primera vez)')
 
 
 def _cambios_por_cuenta(antes: Dict[str, Dict], despues: Dict[str, Dict]) -> List[List]:
@@ -952,8 +936,8 @@ def extraer_saldos_por_mes(ses: SesionSAP, desde_anio: int = 2020,
 
     `informe` (opcional) se llena con lo que pasó: meses reusados, bajados y
     por qué, y los que cambiaron en SAP con sus cuentas y montos.
-    El índice se actualiza con lo nuevo (ver indice_actualizado); el completo
-    se baja la primera vez, cada semana o si el conteo no cuadra.
+    El índice de pólizas se baja completo en cada corrida (ver
+    indice_actualizado).
 
     `hoy` = (año, mes) y `hoy_fecha` = fecha, solo para pruebas.
     """
