@@ -207,8 +207,8 @@ Dos cosas que parecen iguales y no lo son:
 ### Suministro
 
 Un dato que el ERP **no tiene y nunca va a tener**: la beta de una empresa
-privada, la prima de riesgo de mercado, el capex mientras no se extraiga. Aquí
-la captura es la única fuente, así que se edita sin más.
+privada, la prima de riesgo de mercado. Aquí la captura es la única fuente, así
+que se edita sin más.
 
 ### A qué empresas se captura
 
@@ -485,7 +485,8 @@ Quedan en la historia de git por si alguna vez hacen falta.
 
 ## Lo que falta
 
-- **Capex**: sin él no hay flujo libre. Es una extracción más del ERP.
+- **Altas de activo fijo**: el flujo libre usa la inversión neta de bajas del
+  estado de flujo; con las altas se separarían compras y ventas de activo.
 - **Paragon Logistics**: no está dada de alta en el ERP, así que queda fuera de
   todo el análisis.
 - **Presupuesto**: falta el permiso `BudgetScenarios` en el ERP.

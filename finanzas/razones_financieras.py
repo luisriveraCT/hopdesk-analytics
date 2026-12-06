@@ -176,19 +176,14 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
     if f.get('patrimonio') is not None and f['deuda_neta'] is not None:
         f['capital_invertido'] = f['patrimonio'] + f['deuda_neta']
 
-    # Δ capital de trabajo: si no viene, se estima contra el mes anterior.
-    if f.get('delta_capital_trabajo') is None and fila_anterior is not None:
-        ctn_hoy = _ctn(f)
-        ctn_ayer = _ctn(fila_anterior)
-        if ctn_hoy is not None and ctn_ayer is not None:
-            f['delta_capital_trabajo'] = ctn_hoy - ctn_ayer
-            f['delta_capital_trabajo_estimado'] = True
-
     f['nopat'] = (None if (f['ebit'] is None or t_nopat is None)
                   else f['ebit'] * (1 - t_nopat))
-    f['fcf'] = None
-    if None not in (f['nopat'], f.get('depreciacion'), f.get('capex'), f.get('delta_capital_trabajo')):
-        f['fcf'] = f['nopat'] + f['depreciacion'] - f['capex'] - f['delta_capital_trabajo']
+    # FLUJO LIBRE: UNA sola definición, la del estado de flujo de efectivo
+    # (finanzas/flujo_efectivo): operación + inversión en activo fijo neta de
+    # bajas. Quien arma la fila la trae en `fcf_estado`; sin estado el flujo
+    # libre queda vacío, nunca en cero. Antes era NOPAT + D&A − capex − Δ
+    # capital de trabajo, con un capex que nunca llegó: el número no existía.
+    f['fcf'] = f.get('fcf_estado')
 
     # Costo de capital
     rf = f.get('rf', supuestos.get('rf'))
@@ -223,6 +218,16 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
         wd = deu / (pat + deu)
         f['wacc'] = we * f['ke'] + wd * kd * (1 - t_nopat)
     return f
+
+
+def _conversion(cfo, ebitda):
+    """Flujo de operación / EBITDA, solo con EBITDA positivo."""
+    return _div(cfo, ebitda) if cfo is not None and ebitda and ebitda > 0 else None
+
+
+def _inversion_dya(inversion_af, dya):
+    """Inversión en activo fijo (signo de caja: − = compra) / D&A, con D&A positiva."""
+    return _div(0.0 - inversion_af, dya) if inversion_af is not None and dya and dya > 0 else None   # 0.0 −: sin «-0»
 
 
 def _ctn(f):
@@ -375,6 +380,14 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
     # cuentas. Se retiró al publicar el estado de flujo (RENT11).
     r['flujo_operacion'] = f.get('flujo_operacion_estado')
     r['margen_flujo_operacion'] = _div(r['flujo_operacion'], ing) if ing and ing > 0 else None
+    # CONVERSIÓN DE EBITDA A FLUJO DE OPERACIÓN: cuánto del EBITDA llegó a la
+    # caja. Debajo de 1 se quedó en clientes, impuestos o anticipos. Con
+    # EBITDA cero o negativo el cociente no se lee (no se muestra).
+    r['conversion_flujo'] = _conversion(r['flujo_operacion'], f.get('ebitda'))
+    # INVERSIÓN / D&A: cuánto se reinvierte en activo fijo contra lo que se
+    # desgasta. Menos de 1 sostenido = el activo envejece. La inversión es la
+    # del estado de flujo, neta de bajas, con signo de inversión (+ = compra).
+    r['inversion_dya'] = _inversion_dya(f.get('inversion_af_estado'), f.get('dya_estado'))
 
     # --- Apalancamiento y solvencia -----------------------------------------
     r['deuda_entre_patrimonio'] = _div(f.get('deuda_con_costo'), f.get('patrimonio'))
@@ -495,6 +508,9 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
         r['flujo_operacion_ttm'] = ttm.get('flujo_operacion_estado')
         r['margen_flujo_operacion_ttm'] = (_div(r['flujo_operacion_ttm'], ing12)
                                            if ing12 and ing12 > 0 else None)
+        r['conversion_flujo_ttm'] = _conversion(r['flujo_operacion_ttm'], ttm.get('ebitda'))
+        r['inversion_dya_ttm'] = _inversion_dya(ttm.get('inversion_af_estado'),
+                                                ttm.get('dya_estado'))
     return r
 
 
@@ -542,7 +558,7 @@ def calcular_ttm(filas_derivadas, i):
     flujos = ('ingresos', 'ebitda', 'ebit', 'ebt', 'utilidad_neta', 'nopat',
               'costo_servicio', 'fcf', 'impuestos', 'depreciacion',
               'gastos_financieros', 'costo_antes_dya', 'costo_alta',
-              'flujo_operacion_estado')
+              'flujo_operacion_estado', 'inversion_af_estado', 'dya_estado')
     saldos = ('patrimonio', 'activos_totales', 'capital_invertido',
               'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
               'inventarios')
@@ -656,6 +672,12 @@ CATALOGO_KPIS = {
     'margen_flujo_operacion': _k('Flujo de operación / ventas', '%', True, 'crecimiento',
                             ttm='margen_flujo_operacion_ttm',
                             en='Operating cash flow / sales'),
+    'conversion_flujo':  _k('Conversión de EBITDA a flujo de operación', '%', True,
+                            'crecimiento', ttm='conversion_flujo_ttm',
+                            en='EBITDA to operating cash flow conversion'),
+    'inversion_dya':     _k('Inversión / D&A', 'x', True, 'crecimiento',
+                            ttm='inversion_dya_ttm',
+                            en='Investment / D&A'),
     # --- Rentabilidad ------------------------------------------------------
     'margen_bruto':      _k('Margen bruto', '%', True, 'rentabilidad',
                             ttm='margen_bruto_ttm', en='Gross margin'),

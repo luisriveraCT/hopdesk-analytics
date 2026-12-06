@@ -28,9 +28,9 @@ el tablero muestra un hueco honesto.
 
 LO QUE ESTE MÓDULO NO PUEDE DAR
 -------------------------------
-  · **Capex y depreciación del periodo**: la depreciación del gasto sí (está en
-    el Estado de Resultados); el capex necesitaría el detalle de altas de activo
-    fijo, que es otra extracción.
+  · **Altas de activo fijo**: la depreciación del gasto sí (está en el Estado
+    de Resultados); las compras sin las bajas necesitarían el detalle de altas,
+    que es otra extracción. El estado de flujo usa la inversión neta de bajas.
   · **Parámetros de mercado del WACC**: tasa libre de riesgo, beta y prima. Son
     externos por naturaleza. La tasa impositiva efectiva SÍ sale de aquí.
 ===============================================================================

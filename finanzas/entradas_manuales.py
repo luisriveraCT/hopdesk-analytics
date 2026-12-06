@@ -7,8 +7,8 @@ Dos cosas que parecen la misma y NO lo son. Tenerlas separadas es el diseño
 entero de este módulo.
 
   · **SUMINISTRO** — un dato que el ERP no tiene y nunca va a tener. La beta de
-    una empresa privada, la prima de riesgo de mercado, el capex mientras no se
-    extraiga. Aquí la captura manual no compite con nada: es la única fuente.
+    una empresa privada, la prima de riesgo de mercado. Aquí la captura manual
+    no compite con nada: es la única fuente.
     Se edita libremente.
 
   · **SOBRESCRITURA** — un dato que el sistema SÍ calcula, y que alguien
@@ -169,14 +169,9 @@ CAMPOS: Dict[str, Dict] = {
         'La medida del ERP gana siempre que sea confiable.',
         rango=(0.0, 80.0)),
 
-    # --- Lo que falta extraer del ERP --------------------------------------
-    'capex': _campo('Inversión en activo fijo (capex)', '$', SUMINISTRO, 'flujo',
-                    'Altas de activo fijo del periodo. Mientras no se extraiga '
-                    'del ERP, sin esto no hay flujo libre ni margen de FCF.'),
-    'delta_capital_trabajo': _campo(
-        'Δ capital de trabajo', '$', SUMINISTRO, 'flujo',
-        'Cambio en el capital de trabajo operativo. Si se deja vacío se estima '
-        'contra el periodo anterior.'),
+    # El capex y el Δ capital de trabajo ya no se capturan: el flujo libre sale
+    # del estado de flujo de efectivo (finanzas/flujo_efectivo), con la
+    # inversión en activo fijo neta de bajas. Una captura aquí no la leería nadie.
 
     # --- Sobrescrituras: el sistema SÍ calcula esto -------------------------
     'ingresos': _campo('Ingresos', '$', SOBRESCRITURA, 'resultados',
@@ -222,8 +217,6 @@ CAMPOS: Dict[str, Dict] = {
 GRUPOS = [
     ('costo_capital', 'Costo de capital',
      'Lo que el ERP no tiene y no va a tener. Aquí la captura es la única fuente.'),
-    ('flujo', 'Flujo libre',
-     'Lo que falta extraer del ERP. Sin esto, el flujo libre sale vacío.'),
     ('resultados', 'Estado de Resultados',
      'El sistema ya los calcula. Editarlos es SOBRESCRIBIR y queda marcado.'),
     ('balance', 'Balance General',

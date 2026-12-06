@@ -46,11 +46,30 @@ Financiamiento deuda con costo · préstamos entre empresas del grupo ·
     con el nombre de otra empresa del grupo) son financiamiento: lo comercial
     entre ellas pasa por clientes y proveedores.
 
+FLUJO LIBRE (dos renglones de cierre, fuera de la suma)
+-----------
+Flujo libre de la empresa = operación + inversión en activo fijo
+              Lo que genera el negocio para todos los que lo financian: la
+              operación ya viene antes de intereses. Las inversiones de
+              tesorería NO restan: mover caja a un fondo no es invertir en el
+              negocio, es guardar el efectivo en otro lado.
+Flujo libre al accionista = flujo libre de la empresa + intereses + deuda
+              + préstamos entre empresas del grupo
+              Lo que le queda al capital después de atender y mover la deuda.
+              En el Grupo los préstamos entre empresas se anulan solos. El
+              renglón de capital no entra: es en qué se usa ese flujo, no de
+              dónde sale.
+La inversión en activo fijo es NETA DE BAJAS (ver abajo) y se presenta con ese
+nombre. Es la única definición de flujo libre del tablero: las razones la
+toman de aquí.
+
 LIMITACIONES
 ------------
   · El resto del efecto cambiario (efectivo, clientes y proveedores en
     dólares) no se separa: queda dentro de cada renglón.
-  · El activo fijo sale neto de bajas: no hay extracción de altas.
+  · El activo fijo sale neto de bajas: no hay extracción de altas. Un mes con
+    una venta grande de activo muestra poca inversión (o una entrada), y su
+    flujo libre sube por esa venta.
 ===============================================================================
 """
 from __future__ import annotations
@@ -329,10 +348,22 @@ def estado_empresa(empresa, cuentas, saldos, ic_codigos=(), reglas=(), tc=None,
             f[s_] = sum(v for r, v in f.items() if SECCION.get(r) == s_)
         f['delta_efectivo'] = delta_ef
         f['residuo'] = round(delta_ef - suma, 2)
+        _flujo_libre(f)
         f['efectivo_final'] = sum(saldo_al(c, p) for c, r in renglon.items() if r == 'efectivo')
         f['cuentas_sin_clasificar'] = sorted(sin)
         out[p] = {k: (round(v, 2) if isinstance(v, float) else v) for k, v in f.items()}
     return out
+
+
+# Los dos renglones de cierre: no son parte de la suma que cuadra con la caja.
+FLUJO_LIBRE = ('fcf_empresa', 'fcf_accionista')
+
+
+def _flujo_libre(f) -> None:
+    """Pone en el mes `fcf_empresa` y `fcf_accionista` (ver el encabezado)."""
+    f['fcf_empresa'] = f['operacion'] + f['activo_fijo']
+    f['fcf_accionista'] = (f['fcf_empresa'] + f['intereses'] + f['deuda']
+                           + f['prestamos_grupo'])
 
 
 def estado_grupo(por_empresa: Dict[str, Dict[str, Dict]]) -> Dict[str, Dict]:
@@ -342,7 +373,8 @@ def estado_grupo(por_empresa: Dict[str, Dict[str, Dict]]) -> Dict[str, Dict]:
     out = {}
     pers = sorted({p for e in por_empresa.values() for p in e})
     claves = [r for _, r in RENGLONES] + ['operacion', 'inversion', 'financiamiento',
-                                          'delta_efectivo', 'residuo', 'efectivo_final']
+                                          'delta_efectivo', 'residuo', 'efectivo_final',
+                                          *FLUJO_LIBRE]
     for p in pers:
         filas = [e[p] for e in por_empresa.values() if p in e]
         out[p] = {k: round(sum(f.get(k, 0.0) for f in filas), 2) for k in claves}

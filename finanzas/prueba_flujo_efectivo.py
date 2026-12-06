@@ -11,7 +11,9 @@ Lo que tiene que cumplirse:
   · la revaluación de la deuda en dólares pasa de financiamiento a operación,
     sin pasar de lo registrado ni ir en sentido contrario;
   · el tipo de cambio de cierre ignora facturas capturadas tarde;
-  · el Grupo suma a sus empresas y los préstamos entre ellas se anulan.
+  · el Grupo suma a sus empresas y los préstamos entre ellas se anulan;
+  · el flujo libre (de la empresa y al accionista) sale del estado, y es la
+    única definición que usan las razones.
 """
 import json
 import os
@@ -325,6 +327,102 @@ def prueba_paso_9_y_indicador():
     assert rz.razones(rz.derivar_estado(dict(fila), {}), None, None)['flujo_operacion'] is None
 
 
+def prueba_flujo_libre():
+    cu = _cuentas()
+    f = fe.estado_empresa('AA', cu, _movs([('2030-01', ENERO)]), {'1131', '2121'})['2030-01']
+    # operación 30, activo fijo −50, deuda +200
+    assert f['fcf_empresa'] == -20.0, 'FCF = operación + inversión en activo fijo, exacto'
+    assert f['fcf_accionista'] == 180.0, 'FCF al accionista = FCF + intereses + deuda + préstamos'
+    assert f['residuo'] == 0, 'los renglones de cierre no entran en la suma que cuadra con caja'
+    # una compra de activo baja el FCF peso por peso
+    compra = dict(ENERO, **{'121': ENERO['121'] + 25.0, '1111': ENERO['1111'] - 25.0})
+    g = fe.estado_empresa('AA', cu, _movs([('2030-01', compra)]))['2030-01']
+    assert g['fcf_empresa'] == f['fcf_empresa'] - 25.0 and g['residuo'] == 0
+    # mover caja a tesorería (casa de bolsa) no cambia el FCF, aunque baje la inversión
+    teso = dict(ENERO, **{'1132': 40.0, '1111': ENERO['1111'] - 40.0})
+    h = fe.estado_empresa('AA', cu, _movs([('2030-01', teso)]), {'1131', '2121'})['2030-01']
+    assert h['tesoreria'] == -40.0 and h['inversion'] == f['inversion'] - 40.0
+    assert h['fcf_empresa'] == f['fcf_empresa'] and h['fcf_accionista'] == f['fcf_accionista']
+    # los intereses pagados bajan el FCF al accionista, no el de la empresa
+    con_int = dict(ENERO, **{'73': 6.0, '1111': ENERO['1111'] - 6.0})
+    k = fe.estado_empresa('AA', cu, _movs([('2030-01', con_int)]))['2030-01']
+    assert k['fcf_empresa'] == f['fcf_empresa'] and k['fcf_accionista'] == f['fcf_accionista'] - 6.0
+    # Grupo: el préstamo de AA a BB está en el FCF al accionista de cada una y
+    # se anula en el Grupo; el capital no entra
+    a = fe.estado_empresa('AA', cu, _movs([('2030-01', {'1131': 100.0, '1111': -100.0})]),
+                          {'1131', '2121'})
+    b = fe.estado_empresa('BB', cu, _movs([('2030-01', {'1111': 100.0, '2121': -100.0,
+                                                         '31': -10.0, '61': 10.0})], 'BB'),
+                          {'1131', '2121'})
+    gr = fe.estado_grupo({'AA': a, 'BB': b})['2030-01']
+    assert a['2030-01']['fcf_accionista'] == -100.0 and b['2030-01']['fcf_accionista'] == 90.0
+    assert b['2030-01']['capital'] == 10.0, 'la aportación entra a caja, pero no al flujo libre'
+    assert gr['fcf_empresa'] == -10.0 and gr['fcf_accionista'] == -10.0
+    assert gr['prestamos_grupo'] == 0.0
+
+
+def prueba_fcf_en_razones():
+    import razones_financieras as rz
+    import entradas_manuales as em
+    sys.path.insert(0, os.path.join(os.path.dirname(AQUI), 'dashboard'))
+    import exportar_kpis as ek
+    # el exportador lleva a cada fila el flujo libre, la inversión y la D&A del estado
+    crudas = {'AA': [{'periodo': '2030-01'}, {'periodo': '2030-02'}]}
+    flujo = {'AA': {'2030-01': {'operacion': 30.0, 'fcf_empresa': -20.0, 'fcf_accionista': 180.0,
+                                'activo_fijo': -50.0, 'dya': 10.0}}}
+    ek.poner_flujo_operacion(crudas, flujo)
+    assert {k: crudas['AA'][0][k] for k in ek.DEL_ESTADO_FLUJO} == {
+        'flujo_operacion_estado': 30.0, 'fcf_estado': -20.0, 'fcf_accionista_estado': 180.0,
+        'inversion_af_estado': -50.0, 'dya_estado': 10.0}
+    assert not set(ek.DEL_ESTADO_FLUJO) & set(crudas['AA'][1]), 'un mes sin estado no lleva nada'
+    for c in ek.DEL_ESTADO_FLUJO:
+        assert c in ek.CAMPOS_DERIVADOS and c in ek.FLUJOS_PERIODO, c
+    # una sola definición: el FCF es el del estado; sin estado, hueco (no cero)
+    base = {'ingresos': 200.0, 'ebitda': 50.0, 'impuestos': 5.0, 'ebit': 40.0,
+            'depreciacion': 10.0}
+    fila = dict(base, flujo_operacion_estado=40.0, fcf_estado=-20.0, inversion_af_estado=-30.0,
+                dya_estado=10.0)
+    d = rz.derivar_estado(dict(fila), {'tasa_impositiva': 30})
+    r = rz.razones(d, None, None)
+    assert d['fcf'] == -20.0 and r['margen_fcf'] == -0.1
+    assert r['conversion_flujo'] == 0.8 and r['inversion_dya'] == 3.0
+    sin = rz.derivar_estado(dict(base, capex=5.0, delta_capital_trabajo=1.0), {'tasa_impositiva': 30})
+    assert sin['fcf'] is None, 'sin estado no hay FCF, ni por la fórmula vieja con capex'
+    assert rz.razones(sin, None, None)['margen_fcf'] is None
+    assert 'capex' not in em.CAMPOS and 'delta_capital_trabajo' not in em.CAMPOS
+    assert not any(g[0] == 'flujo' for g in em.GRUPOS)
+    # con EBITDA ≤ 0 o sin D&A los cocientes no se leen
+    r0 = rz.razones(rz.derivar_estado(dict(fila, ebitda=-5.0, dya_estado=0.0), {}), None, None)
+    assert r0['conversion_flujo'] is None and r0['inversion_dya'] is None
+    # doce meses: el margen FCF existe desde el mes 12, y no antes
+    filas = [rz.derivar_estado(dict(fila, periodo=f'2030-{m:02d}'), {}) for m in range(1, 13)]
+    assert rz.calcular_ttm(filas, 10) is None
+    ttm = rz.calcular_ttm(filas, 11)
+    r12 = rz.razones(filas[11], filas[10], ttm)
+    assert abs(r12['margen_fcf_ttm'] - (-0.1)) < 1e-12
+    assert abs(r12['conversion_flujo_ttm'] - 0.8) < 1e-12 and abs(r12['inversion_dya_ttm'] - 3.0) < 1e-12
+    # una empresa con un mes sin estado no tiene FCF de doce meses (hueco, no cero)
+    filas[5] = rz.derivar_estado(dict(base, periodo='2030-06'), {})
+    assert rz.razones(filas[11], filas[10], rz.calcular_ttm(filas, 11))['margen_fcf_ttm'] is None
+    for k in ('conversion_flujo', 'inversion_dya', 'margen_fcf'):
+        assert k in rz.CATALOGO_KPIS and rz.CATALOGO_KPIS[k]['ttm'] == k + '_ttm'
+    # el verificador exige que el FCF de los indicadores sea el del estado
+    import verificar_datos as vd
+    est = {'operacion': 30.0, 'inversion': -50.0, 'financiamiento': 200.0, 'delta_efectivo': 180.0,
+           'residuo': 0.0, 'utilidad_neta': 60.0, 'fcf_empresa': -20.0}
+    fin = {'flujo': {'AA': {'2030-01': est}}, 'resultados': {'AA': {'2030-01': {'neta': 60.0}}}}
+    kp = {'clave_grupo': 'G', 'series': {'AA': [{'periodo': '2030-01',
+                                                 'flujo_operacion_estado': 30.0, 'fcf': -20.0}]}}
+    try:
+        vd._fallos.clear(); vd.revisar_flujo(fin, kp)
+        assert vd._fallos == [], vd._fallos
+        kp['series']['AA'][0]['fcf'] = -19.0
+        vd._fallos.clear(); vd.revisar_flujo(fin, kp)
+        assert len(vd._fallos) == 1 and 'flujo libre' in vd._fallos[0], vd._fallos
+    finally:
+        vd._fallos.clear()
+
+
 ARNES_TITULAR = r"""
 const KP = {empresa: 'G', periodo: '2030-11', base: 'mes'};
 const KPIS = {series: {G: [
@@ -381,7 +479,8 @@ def prueba_titular_mes_completo():
 def correr():
     casos = [prueba_clasificar, prueba_cuadra_y_operacion_es_caja, prueba_cambiaria_deuda,
              prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador,
-             prueba_intereses_en_financiamiento, prueba_titular_mes_completo]
+             prueba_intereses_en_financiamiento, prueba_titular_mes_completo,
+             prueba_flujo_libre, prueba_fcf_en_razones]
     fallos = 0
     for p in casos:
         try:

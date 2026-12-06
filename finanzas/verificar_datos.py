@@ -383,7 +383,8 @@ def pruebas_sobre_kpis():
             # por los dos caminos.
             for kpi in ('margen_bruto', 'margen_ebitda', 'margen_ebit', 'margen_neto',
                         'cobertura_intereses', 'tasa_efectiva', 'ventas',
-                        'crecimiento_ventas', 'flujo_operacion', 'margen_flujo_operacion'):
+                        'crecimiento_ventas', 'flujo_operacion', 'margen_flujo_operacion',
+                        'margen_fcf', 'conversion_flujo', 'inversion_dya'):
                 a, b = f['r'].get(kpi), dic.get(kpi + '_ttm')
                 if a is not None and b is not None:
                     check(f'{ent} {f["anio"]}: {kpi} del año = acumulado a diciembre',
@@ -942,7 +943,8 @@ def pruebas_flujo():
       · cuadra AL PESO con el Δ de caja y bancos (sin residuo);
       · operación + inversión + financiamiento = Δ efectivo;
       · su utilidad es la del Estado de Resultados;
-      · el «flujo de operación» de los indicadores es su sección de operación.
+      · el «flujo de operación» de los indicadores es su sección de operación;
+      · el flujo libre de los indicadores es el del estado (una sola definición).
     Las cuentas que ninguna regla reconoce se nombran, sin contar como falla:
     su movimiento ya está en «sin clasificar», visible."""
     base = os.path.dirname(AQUI)
@@ -964,7 +966,7 @@ def revisar_flujo(fin, kp):
             ((fin.get('resultados') or {}).get(ent) or {})
         serie = {f['periodo']: f for f in (kp.get('series') or {}).get(
             G if ent == '__CONSOL__' else ent, [])}
-        malos, secc, util, ind = [], [], [], []
+        malos, secc, util, ind, libre = [], [], [], [], []
         for p, f in est.items():
             if abs(f['residuo']) > 0.5:
                 malos.append(f"{p} {f['residuo']:,.2f}")
@@ -981,6 +983,9 @@ def revisar_flujo(fin, kp):
                     k.get('flujo_operacion_estado') is None
                     or abs(k['flujo_operacion_estado'] - f['operacion']) > 0.5):
                 ind.append(p)
+            if k and not k.get('es_apertura') and 'fcf_empresa' in f and (
+                    k.get('fcf') is None or abs(k['fcf'] - f['fcf_empresa']) > 0.5):
+                libre.append(p)
             sin |= {f'{ent}:{c}' for c in f.get('cuentas_sin_clasificar', [])}
         n = len(est)
         check(f'{ent}: el flujo cuadra al peso con el cambio en caja ({n} meses)', not malos,
@@ -991,6 +996,8 @@ def revisar_flujo(fin, kp):
               ', '.join(util[:5]))
         check(f'{ent}: el flujo de operación de los indicadores es el del estado', not ind,
               ', '.join(ind[:5]))
+        check(f'{ent}: el flujo libre de los indicadores es el del estado', not libre,
+              ', '.join(libre[:5]))
     if sin:
         print(f'  {len(sin)} cuenta(s) sin clasificar en el flujo (van a su renglón, '
               f'visibles): {", ".join(sorted(sin)[:12])}')

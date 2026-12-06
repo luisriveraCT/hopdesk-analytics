@@ -39,7 +39,7 @@ que poder fallar con datos plausibles.
 `None`, nunca cero. Un cero dice "esto vale cero", que es una afirmación. Un
 hueco dice "no se pudo determinar", que es la verdad.
 
-Aplica a: flujo libre sin capex, días de cobranza en una empresa que solo
+Aplica a: flujo libre sin estado de flujo, días de cobranza en una empresa que solo
 factura al grupo, razones de doce meses antes del mes doce, tasas efectivas
 fuera de rango.
 

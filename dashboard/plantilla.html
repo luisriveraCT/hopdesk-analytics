@@ -1548,8 +1548,8 @@ const ENTRADAS = __ENTRADAS_JSON__;
    LAS DOS CLASES DE CAPTURA MANUAL, Y POR QUÉ ESTÁN SEPARADAS
    -----------------------------------------------------------
    **Suministro** es un dato que el ERP no tiene y nunca va a tener: la beta de
-   una empresa privada, la prima de mercado, el capex mientras no se extraiga.
-   Ahí la captura es la única fuente y se edita sin ceremonia.
+   una empresa privada, la prima de mercado. Ahí la captura es la única fuente
+   y se edita sin ceremonia.
 
    **Sobrescritura** es un dato que el sistema SÍ calcula y que alguien
    reemplaza — para un escenario, o porque la cifra del ERP está mal capturada.
@@ -1631,7 +1631,9 @@ const ENTRADAS = __ENTRADAS_JSON__;
 
    CUANDO UN NÚMERO NO SE PUEDE DEFENDER, NO SE MUESTRA. Los indicadores traen
    varios huecos deliberados, y cada uno dice por qué: no hay flujo libre
-   porque no hay extracción de capex; no hay días de cobranza en las empresas
+   donde no hay estado de flujo de efectivo (y el que hay usa la inversión en
+   activo fijo neta de bajas, porque no hay extracción de altas: un mes con una
+   venta grande de activo muestra poca inversión); no hay días de cobranza en las empresas
    que le facturan todo al grupo; no hay razones de doce meses antes del mes
    doce. La alternativa —calcularlo con lo que haya— produce un número que se
    ve idéntico a uno bueno.
@@ -2062,6 +2064,9 @@ const I18N = {
     'fz.fl.delta':'Aumento (disminución) del efectivo','fz.fl.efini':'Efectivo al inicio','fz.fl.effin':'Efectivo al cierre',
     'fz.fl.signo':'Lo que entra a caja va en positivo y lo que sale entre paréntesis. Cada renglón es el cambio de sus cuentas en el periodo, y la suma cuadra al peso con el cambio en caja y bancos. Los intereses pagados y cobrados se presentan en financiamiento: la operación muestra lo que genera el negocio antes de cómo se financia.',
     'fz.fl.nocuadra':'No cuadra con el cambio en caja por',
+    'fz.fl.fcf':'Flujo libre de la empresa (operación + inversión en activo fijo, neta de bajas)',
+    'fz.fl.fcfa':'Flujo libre al accionista (después de intereses y deuda)',
+    'fz.fl.libre':'Flujo libre de la empresa: lo que genera el negocio para todos los que lo financian, antes de intereses. Flujo libre al accionista: lo que le queda al capital después de pagar intereses y de tomar o pagar deuda (por empresa incluye los préstamos entre empresas del grupo, que en el Grupo se anulan). La inversión en activo fijo es neta de bajas: un mes con una venta grande de activo muestra poca inversión. Las inversiones de tesorería no restan: guardar caja en un fondo no es invertir en el negocio. Estos dos renglones no son parte de la suma que cuadra con la caja.',
     'fz.fl.sin':'Cuentas sin clasificar: {c}. Hace falta una regla.',
     'fz.activo':'Activo','fz.pasivo':'Pasivo',
     'fz.capital_c':'Capital contable','fz.acumulados':'Resultados acumulados',
@@ -2134,7 +2139,7 @@ const I18N = {
     'en.bit.truncada':'Se muestran los más recientes de {n}. La completa: python finanzas/entradas.py --bitacora --todo',
     'aj.sec.entradas':'Entradas manuales',
     'aj.ent.title':'Hoja de captura de entradas manuales',
-    'aj.ent.desc':'Para los datos que el ERP no tiene (beta, prima de mercado, capex), para corregir una cifra mal capturada en el ERP mientras contabilidad la arregla en su origen, y para fijar las metas del semáforo.',
+    'aj.ent.desc':'Para los datos que el ERP no tiene (beta, prima de mercado), para corregir una cifra mal capturada en el ERP mientras contabilidad la arregla en su origen, y para fijar las metas del semáforo.',
     'aj.ent.capturadas':'Entradas capturadas','aj.ent.sobrescritas':'Cifras calculadas reemplazadas',
     'aj.ent.pendientes':'Cambios sin aplicar en este navegador','aj.ent.asientos':'Asientos en la bitácora',
     'aj.ent.abrir':'Abrir la hoja de captura',
@@ -2681,6 +2686,9 @@ const I18N = {
     'fz.fl.delta':'Increase (decrease) in cash','fz.fl.efini':'Cash at beginning','fz.fl.effin':'Cash at end',
     'fz.fl.signo':'Cash coming in is positive and cash going out is in parentheses. Each line is the change in its accounts over the period, and the total ties to the peso with the change in cash and banks. Interest paid and received is shown in financing: operations show what the business generates before how it is financed.',
     'fz.fl.nocuadra':'Does not tie to the change in cash by',
+    'fz.fl.fcf':'Free cash flow to the firm (operations + fixed-asset investment, net of disposals)',
+    'fz.fl.fcfa':'Free cash flow to equity (after interest and debt)',
+    'fz.fl.libre':'Free cash flow to the firm: what the business generates for everyone who funds it, before interest. Free cash flow to equity: what is left for the owners after paying interest and taking on or repaying debt (for a company it includes loans between group companies, which cancel out in the Group). Fixed-asset investment is net of disposals: a month with a large asset sale shows little investment. Treasury investments are not subtracted: parking cash in a fund is not investing in the business. These two lines are not part of the total that ties to cash.',
     'fz.fl.sin':'Unclassified accounts: {c}. A rule is needed.',
     'fz.activo':'Assets','fz.pasivo':'Liabilities',
     'fz.capital_c':'Equity','fz.acumulados':'Retained earnings',
@@ -2753,7 +2761,7 @@ const I18N = {
     'en.bit.truncada':'Showing the most recent of {n}. For the full log: python finanzas/entradas.py --bitacora --todo',
     'aj.sec.entradas':'Manual entries',
     'aj.ent.title':'Manual entry sheet',
-    'aj.ent.desc':'For data the ERP does not have (beta, market premium, capex), to correct a figure entered wrong in the ERP while accounting fixes it at the source, and to set the traffic-light targets.',
+    'aj.ent.desc':'For data the ERP does not have (beta, market premium), to correct a figure entered wrong in the ERP while accounting fixes it at the source, and to set the traffic-light targets.',
     'aj.ent.capturadas':'Entries on record','aj.ent.sobrescritas':'Computed figures replaced',
     'aj.ent.pendientes':'Changes not applied in this browser','aj.ent.asientos':'Entries in the change log',
     'aj.ent.abrir':'Open the manual entry sheet',
@@ -5374,6 +5382,22 @@ const GLOSARIO = [
     en:{t:'Operating cash flow', d:'The cash operations leave before investing and financing, as it comes out of the cash flow statement: profit, plus depreciation and the exchange difference on dollar debt (which are not cash), plus or minus what customers, suppliers, taxes and other operating accounts moved. It ties to the peso with the change in cash and banks. If customers take longer to pay, cash flow drops even if profit does not change.'}},
   {cat:'razones', es:{t:'Flujo de operación / ventas', d:'Qué parte de cada peso vendido se convierte en efectivo de la operación. Comparado con el margen EBITDA, dice cuánta utilidad se queda atorada en capital de trabajo.'},
     en:{t:'Operating cash flow / sales', d:'What share of each peso sold turns into operating cash. Compared with the EBITDA margin, it shows how much profit gets stuck in working capital.'}},
+  {cat:'razones', es:{t:'Flujo de inversión', d:'El efectivo que se fue (o entró) por invertir: la inversión en activo fijo, neta de bajas, y las inversiones de tesorería. Una compra de activo sale entre paréntesis; una venta de activo entra.'},
+    en:{t:'Investing cash flow', d:'The cash that went out (or came in) through investing: fixed-asset investment, net of disposals, and treasury investments. A fixed-asset purchase is shown in parentheses; an asset sale comes in.'}},
+  {cat:'razones', es:{t:'Flujo de financiamiento', d:'El efectivo que se movió con quienes financian la empresa: deuda con costo que se tomó o se pagó, préstamos entre empresas del grupo, intereses pagados y cobrados, y aportaciones o retiros de capital.'},
+    en:{t:'Financing cash flow', d:'The cash moved with those who fund the company: interest-bearing debt taken on or repaid, loans between group companies, interest paid and received, and capital contributions or withdrawals.'}},
+  {cat:'razones', es:{t:'Inversión en activo fijo, neta de bajas', d:'El renglón de activo fijo del estado de flujo: compras de equipo, inmuebles, obras en proceso e intangibles, menos lo que se dio de baja. No hay extracción de altas, así que no se separan compras y ventas: un mes con una venta grande de activo muestra poca inversión, o hasta una entrada de efectivo. Por eso se llama así y no simplemente inversión de capital.'},
+    en:{t:'Fixed-asset investment, net of disposals', d:'The fixed-asset line of the cash flow statement: purchases of equipment, property, construction in progress and intangibles, minus what was disposed of. Additions are not extracted, so purchases and sales are not separated: a month with a large asset sale shows little investment, or even a cash inflow. That is why it carries this name and not simply capital expenditure.'}},
+  {cat:'razones', es:{t:'Flujo libre de la empresa', d:'Flujo de operación más la inversión en activo fijo (neta de bajas). Como la operación ya viene antes de intereses, es lo que el negocio genera para todos los que lo financian, deuda y capital. Las inversiones de tesorería no restan: guardar caja en un fondo no es invertir en el negocio. Es la única definición de flujo libre del tablero.'},
+    en:{t:'Free cash flow to the firm', d:'Operating cash flow plus fixed-asset investment (net of disposals). Since operations are already before interest, it is what the business generates for everyone who funds it, debt and equity. Treasury investments are not subtracted: parking cash in a fund is not investing in the business. It is the only definition of free cash flow in the dashboard.'}},
+  {cat:'razones', es:{t:'Flujo libre al accionista', d:'El flujo libre de la empresa, más los intereses netos y el efectivo que se tomó o se pagó de deuda (por empresa, también los préstamos entre empresas del grupo, que en el Grupo se anulan). Es lo que queda para el capital después de atender la deuda. Las aportaciones y retiros de capital no entran: son en qué se usa este flujo, no de dónde sale.'},
+    en:{t:'Free cash flow to equity', d:'Free cash flow to the firm, plus net interest and the cash taken on or repaid in debt (for a company, also loans between group companies, which cancel out in the Group). It is what is left for the owners after servicing debt. Capital contributions and withdrawals are not included: they are how this flow is used, not where it comes from.'}},
+  {cat:'razones', es:{t:'Margen de flujo libre', d:'Flujo libre de la empresa entre ventas: qué parte de cada peso vendido queda libre después de operar y de reponer el activo fijo. Sin estado de flujo sale vacío, no en cero.'},
+    en:{t:'Free cash flow margin', d:'Free cash flow to the firm over sales: what share of each peso sold is left free after operating and replacing fixed assets. Without a cash flow statement it is empty, not zero.'}},
+  {cat:'razones', es:{t:'Conversión de EBITDA a flujo de operación', d:'Flujo de operación entre EBITDA: cuánto del EBITDA llegó de verdad a la caja. Debajo de 100% la diferencia se quedó en clientes, impuestos, anticipos u otras cuentas de la operación. Con EBITDA cero o negativo no se calcula.'},
+    en:{t:'EBITDA to operating cash flow conversion', d:'Operating cash flow over EBITDA: how much of EBITDA actually reached cash. Below 100% the difference got stuck in customers, taxes, prepayments or other operating accounts. It is not computed when EBITDA is zero or negative.'}},
+  {cat:'razones', es:{t:'Inversión / D&A', d:'Inversión en activo fijo (neta de bajas) entre depreciación y amortización: cuánto se reinvierte contra lo que se desgasta. Debajo de 1 de forma sostenida, el activo está envejeciendo; un solo mes no dice mucho, por eso conviene leerlo en doce meses.'},
+    en:{t:'Investment / D&A', d:'Fixed-asset investment (net of disposals) over depreciation and amortization: how much is reinvested against what wears out. Below 1 on a sustained basis, the asset base is aging; a single month says little, so it is best read over twelve months.'}},
   {cat:'razones', es:{t:'ROE', d:'Rendimiento sobre el patrimonio: utilidad neta entre el capital de los dueños. Cuánto gana la empresa por cada peso que le pusieron. Se calcula contra el patrimonio PROMEDIO del periodo, no el final, porque la utilidad es un flujo y el patrimonio un saldo.'},
     en:{t:'ROE', d:'Return on equity: net income over the owners\' capital. How much the company earns per peso put in. Computed against AVERAGE equity for the period, not ending equity, because income is a flow and equity is a balance.'}},
   {cat:'razones', es:{t:'ROIC', d:'Rendimiento sobre el capital invertido: utilidad operativa después de impuestos entre patrimonio más deuda neta. A diferencia del ROE, no se deja inflar por el apalancamiento: mide qué tan bien rinde el negocio en sí, sin importar cómo se financió.'},
@@ -6827,7 +6851,15 @@ function fzTablaFlujo(per, perPrev, f, p, base){
   h += fzFila(t('fz.fl.effin'), f.efectivo_final, base, p && p.efectivo_final, 'sub');
   if (Math.abs(f.residuo || 0) >= 0.5)
     h += fzFilaNota(t('fz.fl.nocuadra'), fzMoneda(f.residuo), 'det');
+  // Los dos renglones de cierre (finanzas/flujo_efectivo): el flujo libre de
+  // la empresa y al accionista. No son parte de la suma que cuadra con caja.
+  const libre = typeof f.fcf_empresa === 'number';
+  if (libre){
+    h += fzFila(t('fz.fl.fcf'), f.fcf_empresa, base, p && p.fcf_empresa, 'tot');
+    h += fzFila(t('fz.fl.fcfa'), f.fcf_accionista || 0, base, p && p.fcf_accionista, 'sub');
+  }
   h += `</tbody></table><p class="note" style="padding:8px 10px 2px">${t('fz.fl.signo')}</p>`;
+  if (libre) h += `<p class="note" style="padding:2px 10px">${t('fz.fl.libre')}</p>`;
   if (f.sin.length)
     h += `<p class="note" style="padding:2px 10px">${ajEsc(t('fz.fl.sin', {c: f.sin.join(', ')}))}</p>`;
   return h;
@@ -7610,8 +7642,8 @@ function tfConstruir(){
    DOS CLASES DE CAPTURA, Y LA DIFERENCIA ES TODO EL DISEÑO
 
      · **Suministro** — un dato que el ERP no tiene y nunca va a tener: la beta
-       de una empresa privada, la prima de mercado, el capex mientras no se
-       extraiga. Aquí la captura no compite con nada; se edita y ya.
+       de una empresa privada, la prima de mercado. Aquí la captura no
+       compite con nada; se edita y ya.
 
      · **Sobrescritura** — un dato que el sistema SÍ calcula, y que alguien
        reemplaza. Para un escenario hipotético, o porque la cifra del ERP está

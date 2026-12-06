@@ -37,10 +37,10 @@ las dos están mal — y eso sí se detecta.
 
 LO QUE NO SE PUEDE CALCULAR SE DEJA VACÍO
 -----------------------------------------
-No hay extracción de altas de activo fijo, así que no hay capex; sin capex no
-hay flujo libre. Aparece como hueco, no como cero. Un cero en el margen de FCF
-se lee como "esta empresa no genera flujo", que es una afirmación, y no la
-podemos sostener.
+El flujo libre sale del estado de flujo de efectivo (operación + inversión en
+activo fijo, neta de bajas). Una empresa o un mes sin estado lo deja como
+hueco, no como cero: un cero en el margen de flujo libre se lee como "esta
+empresa no genera flujo", que es una afirmación, y no la podemos sostener.
 ===============================================================================
 """
 import os
@@ -104,8 +104,10 @@ CAMPOS_DERIVADOS = (
     # su propio renglón, y el EBITDA sin ellos (ver mapeo_kpis.fila_financiera).
     'ingreso_no_recurrente', 'costo_no_recurrente', 'otros_ingresos_no_recurrentes',
     'ebitda_recurrente',
-    # La operación del estado de flujo (finanzas/flujo_efectivo).
-    'flujo_operacion_estado',
+    # Del estado de flujo (finanzas/flujo_efectivo): la operación, el flujo
+    # libre en sus dos versiones, la inversión en activo fijo y la D&A.
+    'flujo_operacion_estado', 'fcf_estado', 'fcf_accionista_estado',
+    'inversion_af_estado', 'dya_estado',
     # Intercompañía del Grupo (solo el consolidado los trae): lo eliminado y lo
     # que no empareja, por causa. Ver serie_consolidada.
     'ic_ventas_facturas', 'ic_compras_facturas', 'ic_eliminado',
@@ -310,16 +312,25 @@ def _costo_funcion_grupo(periodo, fila, c, series_empresa, interco):
     }
 
 
+# Fila de indicadores ← renglón del estado de flujo de efectivo.
+DEL_ESTADO_FLUJO = {'flujo_operacion_estado': 'operacion', 'fcf_estado': 'fcf_empresa',
+                    'fcf_accionista_estado': 'fcf_accionista',
+                    'inversion_af_estado': 'activo_fijo', 'dya_estado': 'dya'}
+
+
 def poner_flujo_operacion(crudas, flujo):
-    """Pone en cada fila `flujo_operacion_estado` = la sección de operación
-    del estado de flujo de ese mes. La apertura y los meses sin estado quedan
-    sin ella (el indicador sale vacío, no en cero)."""
+    """Pone en cada fila lo que los indicadores toman del estado de flujo de ese
+    mes (DEL_ESTADO_FLUJO): la operación, el flujo libre de la empresa y al
+    accionista, la inversión en activo fijo y la D&A. La apertura y los meses
+    sin estado quedan sin ellos (los indicadores salen vacíos, no en cero)."""
     for clave, filas in crudas.items():
         est = flujo.get('__CONSOL__' if clave == CLAVE_GRUPO else clave) or {}
         for f in filas:
             e = est.get(f.get('periodo'))
             if e and not f.get('es_apertura'):
-                f['flujo_operacion_estado'] = e['operacion']
+                for campo, renglon in DEL_ESTADO_FLUJO.items():
+                    if renglon in e:
+                        f[campo] = e[renglon]
 
 
 # ---------------------------------------------------------------------------
@@ -695,8 +706,9 @@ FLUJOS_PERIODO = ('ingresos', 'costo_servicio', 'gastos_operacion',
                   # costo por función: sin ellos el trimestre o el año no
                   # tendrían margen antes de D&A ni confianza del costo
                   'costo_antes_dya', 'costo_alta',
-                  # la operación del estado de flujo (finanzas/flujo_efectivo)
-                  'flujo_operacion_estado')
+                  # del estado de flujo (finanzas/flujo_efectivo)
+                  'flujo_operacion_estado', 'fcf_estado', 'fcf_accionista_estado',
+                  'inversion_af_estado', 'dya_estado')
 SALDOS_PERIODO = ('activo_circulante', 'activo_fijo', 'activos_totales',
                   'cuentas_x_cobrar', 'cuentas_x_pagar', 'deuda_con_costo',
                   'efectivo', 'inventarios', 'pasivo_circulante',
@@ -856,8 +868,8 @@ def main():
     if cons:
         crudas[CLAVE_GRUPO] = cons
         print(f'  consolidado: {len(cons)} periodos')
-    # El flujo de operación de cada mes: la operación del estado de flujo que
-    # ya calculó exportar_finanzas (finanzas/flujo_efectivo).
+    # El flujo de operación y el flujo libre de cada mes: del estado de flujo
+    # que ya calculó exportar_finanzas (finanzas/flujo_efectivo).
     poner_flujo_operacion(crudas, fin.get('flujo') or {})
 
     salida = {
@@ -946,12 +958,12 @@ def main():
     if faltan:
         salida['avisos'].append(
             f'Sin {", ".join(faltan)} en la configuración, el WACC no se calcula.')
-    sin_capex = all(f.get('fcf') is None
-                    for s in salida['series'].values() for f in s)
-    if sin_capex:
+    sin_fcf = all(f.get('fcf') is None
+                  for s in salida['series'].values() for f in s)
+    if sin_fcf:
         salida['avisos'].append(
-            'No hay extracción de altas de activo fijo, así que no hay capex y '
-            'el flujo libre no se puede calcular. Aparece vacío, no en cero.')
+            'No hay estado de flujo de efectivo, así que el flujo libre no se '
+            'puede calcular. Aparece vacío, no en cero.')
     if conv['base_dias_pago'] != 'costo_de_ventas':
         salida['avisos'].append(
             'Los días de pago se miden contra costos y gastos de operación en '
