@@ -139,8 +139,8 @@ def verificar_empresa(empresa, verboso=True):
             #
             # Pasa de verdad, y no por error de extracción: SAP hace cierre y
             # reapertura TOTAL a fin de año, arrasando también las cuentas de
-            # balance. Verificado en NG: la cuenta de banco cierra noviembre en
-            # 259,756.93, en diciembre recibe un haber de 289,023.16 que la deja
+            # balance. Verificado en una empresa: la cuenta de banco cierra
+            # noviembre con saldo, en diciembre recibe un haber que la deja
             # exactamente en cero, y enero la reabre. Por eso TODOS los
             # diciembres de TODAS las empresas daban activo = 0.
             #

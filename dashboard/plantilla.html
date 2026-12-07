@@ -5414,16 +5414,16 @@ const GLOSARIO = [
     en:{t:'DuPont', d:'Breaks ROE into five factors that multiply back to it: tax burden × interest burden × operating margin × asset turnover × leverage. It shows whether a high ROE comes from selling at a good margin, from turning assets fast, or simply from carrying a lot of debt — three very different situations behind the same number.'}},
   {cat:'razones', es:{t:'Días de cobranza (DSO)', d:'Cuántos días tarda en promedio en cobrarse lo facturado. Aquí se mide contra las ventas A TERCEROS, no contra las ventas de libros: las cuentas por cobrar del catálogo son de terceros —los saldos con empresas del grupo viven en otras cuentas—, y mezclarlas daría un plazo bajo justo en las empresas que más le facturan al grupo.'},
     en:{t:'Days sales outstanding (DSO)', d:'How many days it takes on average to collect what was billed. Here it is measured against THIRD-PARTY sales, not book sales: the chart\'s receivables are third-party — balances with group companies live in other accounts — and mixing them would give a low figure precisely in the companies that bill the group the most.'}},
-  {cat:'razones', es:{t:'Días de pago (DPO)', d:'Cuántos días tarda en promedio en pagarle a proveedores. La base clásica es el costo de ventas, pero en este grupo el costo directo se registra como gasto de operación —el costo de ventas es el 0.2% de los ingresos en una empresa y cero en otra— y contra esa base el indicador daba cientos de días. Se mide contra costos y gastos de operación en efectivo. Es configurable: si contabilidad reclasifica, vuelve a la base clásica sin tocar código.'},
-    en:{t:'Days payable outstanding (DPO)', d:'How many days it takes on average to pay suppliers. The classic base is cost of sales, but in this group direct cost is booked as operating expense — cost of sales is 0.2% of revenue in one company and zero in another — and against that base the metric produced hundreds of days. It is measured against cash operating costs and expenses. It is configurable: if accounting reclassifies, it returns to the classic base without touching code.'}},
+  {cat:'razones', es:{t:'Días de pago (DPO)', d:'Cuántos días tarda en promedio en pagarle a proveedores. La base clásica es el costo de ventas, pero en este grupo el costo directo se registra como gasto de operación —el costo de ventas es casi nulo en algunas empresas— y contra esa base el indicador daba cientos de días. Se mide contra costos y gastos de operación en efectivo. Es configurable: si contabilidad reclasifica, vuelve a la base clásica sin tocar código.'},
+    en:{t:'Days payable outstanding (DPO)', d:'How many days it takes on average to pay suppliers. The classic base is cost of sales, but in this group direct cost is booked as operating expense — cost of sales is close to zero in some companies — and against that base the metric produced hundreds of days. It is measured against cash operating costs and expenses. It is configurable: if accounting reclassifies, it returns to the classic base without touching code.'}},
   {cat:'razones', es:{t:'Ciclo de efectivo (CCC)', d:'Días de cobranza más días de inventario menos días de pago: cuánto tiempo pasa el dinero fuera de la caja. Negativo significa que se cobra antes de pagar, lo cual es bueno. Si alguno de los tres componentes no se puede calcular, el ciclo tampoco — no se completa con ceros.'},
     en:{t:'Cash conversion cycle (CCC)', d:'Days sales outstanding plus days inventory minus days payable: how long money spends outside the cash box. Negative means collecting before paying, which is good. If any of the three components cannot be computed, neither can the cycle — it is not filled in with zeros.'}},
   {cat:'razones', es:{t:'Margen bruto', d:'Ingresos menos costo de ventas, sobre ingresos. En este grupo NO es interpretable: el costo directo se registra como gasto de operación, así que el margen bruto sale cerca del 100% en todas las empresas y no se puede comparar contra nada. El tablero lo muestra con ese aviso en vez de esconderlo.'},
     en:{t:'Gross margin', d:'Revenue less cost of sales, over revenue. In this group it is NOT interpretable: direct cost is booked as operating expense, so gross margin comes out near 100% in every company and cannot be compared with anything. The dashboard shows it with that caveat rather than hiding it.'}},
   {cat:'razones', es:{t:'Deuda neta / EBITDA', d:'Cuántos años de EBITDA tomaría pagar la deuda, neta del efectivo disponible. Es la medida de apalancamiento que usan los bancos. Un valor negativo significa que hay más efectivo que deuda.'},
     en:{t:'Net debt / EBITDA', d:'How many years of EBITDA it would take to repay debt, net of cash on hand. It is the leverage measure banks use. A negative value means there is more cash than debt.'}},
-  {cat:'razones', es:{t:'Tasa efectiva de impuestos', d:'Impuesto a la utilidad (ISR y PTU) entre el resultado antes de impuestos, calculado del ERP por empresa y periodo. Solo se muestra cuando la base la hace interpretable: con utilidad cercana a cero sale fuera de rango —una empresa del grupo dio 206%— y es aritméticamente correcta pero inservible.'},
-    en:{t:'Effective tax rate', d:'Income tax (ISR and statutory profit sharing) over pre-tax income, computed from the ERP per company and period. Shown only when the base makes it interpretable: with near-zero profit it lands out of range — one group company came out at 206% — arithmetically correct and useless.'}},
+  {cat:'razones', es:{t:'Tasa efectiva de impuestos', d:'Impuesto a la utilidad (ISR y PTU) entre el resultado antes de impuestos, calculado del ERP por empresa y periodo. Solo se muestra cuando la base la hace interpretable: con utilidad cercana a cero sale fuera de rango —puede pasar de 100%— y es aritméticamente correcta pero inservible.'},
+    en:{t:'Effective tax rate', d:'Income tax (ISR and statutory profit sharing) over pre-tax income, computed from the ERP per company and period. Shown only when the base makes it interpretable: with near-zero profit it lands out of range — it can exceed 100% — arithmetically correct and useless.'}},
   {cat:'razones', es:{t:'Meta y semáforo', d:'Verde cumple la meta, amarillo queda dentro del 10% y rojo se aleja más. Cada estado lleva además una forma (▲ ● ▼) para que no dependa solo del color. Cada empresa y el Grupo tienen sus propias metas: se fijan en la hoja de captura (Ajustes → Abrir la hoja de captura → Metas del semáforo), donde «Todas» escribe la misma en cada empresa y después cualquiera se cambia sola. Se guardan al oprimir Guardar y quedan en la bitácora con nombre. Sin meta no se pinta semáforo, en vez de comparar contra el objetivo de alguien más.'},
     en:{t:'Target and traffic light', d:'Green meets the target, amber falls within 10% and red is further off. Each state also carries a shape (▲ ● ▼) so it never depends on color alone. Each company and the Group have their own targets: they are set on the capture sheet (Settings → Open the manual entry sheet → Traffic-light targets), where «All» writes the same one into every company and any of them can then be changed on its own. They are saved when you press Save and logged with a name. Without a target there is no traffic light, rather than comparing against someone else\'s goal.'}},
 
@@ -6792,8 +6792,8 @@ function fzTablaResultados(ini, per, perPrev, r, p){
   h += fzFila(t('fz.impuestos'), r.impuestos, base, p && p.impuestos);
   h += fzFila(t('fz.neta'), r.neta, base, p && p.neta, 'tot');
   // La tasa efectiva es lo que de verdad pagó la empresa. Se muestra solo
-  // cuando la base la hace interpretable: con utilidad casi nula sale un 206%
-  // aritméticamente correcto y completamente inútil.
+  // cuando la base la hace interpretable: con utilidad casi nula sale un
+  // porcentaje de tres cifras aritméticamente correcto y completamente inútil.
   if (r.antes_impuestos > 1 && r.impuestos)
     h += fzFilaNota(t('fz.tasa'),
       (r.impuestos / r.antes_impuestos * 100).toFixed(1) + '%', 'det');
@@ -7217,7 +7217,7 @@ function kpValor(fila, clave, base){
      La versión anterior buscaba primero en `r` y, si no estaba, en el campo
      derivado de la fila. Esa segunda lectura deshacía en la pantalla las
      supresiones hechas en el cálculo: la tasa efectiva se anula cuando no es
-     confiable, y reaparecía desde el campo crudo con valores como −308% que el
+     confiable, y reaparecía desde el campo crudo con valores absurdos que el
      semáforo llegaba a pintar de verde. */
   if (!fila) return null;
   const r = fila.r || {};
@@ -7281,8 +7281,8 @@ function kpPintarAvisos(idCont, avisos){
 
 /* Los titulares de BALANCE (deuda neta / EBITDA, ROIC) se toman del último
    mes COMPLETO: en un mes a medio registrar la caja y la deuda están en cifras
-   que no van a quedar (nov-2026: un banco de NCS en −35.65 M porque la
-   cobranza aún no se registraba, y el Grupo con efectivo negativo). Las
+   que no van a quedar (un banco puede salir muy negativo porque la cobranza
+   aún no se registra, y el Grupo con efectivo negativo). Las
    cifras de flujo del mes siguen siendo las del mes elegido, con su aviso. */
 function kpMesCompleto(c, p){
   const s = kpSerie(c);
@@ -7542,7 +7542,7 @@ function tfWacc(fila){
   }
   // La tasa efectiva SÍ sale del ERP, y por eso va marcada distinto. Se muestra
   // solo cuando la base la hace interpretable: con utilidad casi nula sale un
-  // 206% aritméticamente correcto e inservible.
+  // porcentaje de tres cifras aritméticamente correcto e inservible.
   const tef = fila && fila.tasa_efectiva;
   const confiable = fila && fila.tasa_confiable;
   h += `<tr><td>${t('tf.w.tasa')}</td><td class="num">${
@@ -7819,8 +7819,8 @@ function enFmt(campo, v){
 
 /* --- el valor que el sistema calcula hoy, para poder comparar -------------
    Se toma de la misma serie que alimenta al tablero de indicadores. Sin esta
-   columna, capturar a ciegas: nadie sabe si está corrigiendo 26.3 millones a
-   26.0 o a 2.6. */
+   columna, capturar a ciegas: nadie sabe si está corrigiendo una cifra a otra
+   parecida o a una diez veces menor. */
 function enAutomatico(campo){
   if (!EN.empresa || !EN.periodo) return null;
   const serie = (KPIS.series || {})[EN.empresa] || [];

@@ -265,7 +265,7 @@ def es_impuesto_a_la_utilidad(codigo: str, cuentas: Dict[str, Dict]) -> bool:
 # empresas del grupo o a clientes), pero la contabilidad los registra como
 # producto financiero y no como ingreso. Quien compare lo facturado contra lo
 # contable tiene que sumarlos: sin ellos, una empresa que presta al grupo
-# parece reconocer el 93 % de lo que factura, y un mes sin intereses parece
+# parece reconocer solo una parte de lo que factura, y un mes sin intereses parece
 # un ingreso de más.
 # Hace falta «intereses» Y una palabra de cobro: «Intereses de Mutuo» o
 # «Intereses Pagados» no entran.

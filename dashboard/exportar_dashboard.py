@@ -170,8 +170,8 @@ def exportar(tipo, cliente, empresas_cfg, anio_minimo):
     for ini in EMPRESAS:
         # La lectura y la compatibilidad con esquemas anteriores viven en
         # cargar(), y solo ahí: cuando este archivo tenía su propia copia de
-        # esa tolerancia, las dos discreparon y el tablero mostró 4,663 M
-        # mientras el generador de KPIs calculaba 3,038 M para lo mismo.
+        # esa tolerancia, las dos discreparon y el tablero mostró una cifra
+        # muy distinta de la que calculaba el generador de KPIs para lo mismo.
         docs = cargar_facturas(ini, tipo)
         if not docs:
             print(f'  {ini}: sin extracción todavía')

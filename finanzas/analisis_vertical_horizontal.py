@@ -118,7 +118,7 @@ def tasa_efectiva_de(impuesto, resultado_antes_impuestos, banda_tasa=None):
     Una tasa aritméticamente correcta puede no ser utilizable. En México lo
     normal ronda 35-45% (ISR 30% más PTU 10% sobre una base distinta); fuera de
     esa banda suele significar que la base es diminuta frente al impuesto —se
-    vio 206% en una empresa con utilidad casi nula— o que hubo un ajuste de
+    vio una tasa de tres cifras en una empresa con utilidad casi nula— o que hubo un ajuste de
     ejercicios anteriores. El número se entrega igual, pero marcado.
     """
     if impuesto is None or resultado_antes_impuestos is None:
@@ -178,8 +178,8 @@ def estado_resultados(saldos: List[Dict], cuentas: Dict[str, Dict],
     # EL RENGLÓN DE APERTURA NO ES UN MES. La extracción guarda como diciembre
     # del año anterior al inicio todo lo registrado ANTES —años de movimientos
     # en un solo renglón— para que el Balance arranque con la posición real.
-    # Como estado de resultados no significa nada: presentado como mes, NCS
-    # "facturaba" 952 millones en diciembre de 2019 y el acumulado de doce
+    # Como estado de resultados no significa nada: presentado como mes, una
+    # empresa "facturaba" cientos de millones en diciembre de 2019 y el acumulado de doce
     # meses de noviembre de 2020 lo incluía. Su balance sí vale; sus flujos no.
     apertura = False
     for s in saldos:
@@ -248,9 +248,9 @@ def _es_periodo_de_cierre(ultimo: Dict, cuentas: Dict[str, Dict]) -> bool:
 
     SAP hace cierre y reapertura TOTAL a fin de año: no solo cierra las cuentas
     de resultados contra el capital, sino que deja en cero **también las de
-    balance**, y las reabre en enero. Verificado en NG: la cuenta de banco
-    cierra noviembre en 259,756.93, en diciembre recibe un haber de 289,023.16
-    que la deja exactamente en cero, y enero la reabre.
+    balance**, y las reabre en enero. Verificado en una empresa: la cuenta de
+    banco cierra noviembre con saldo, en diciembre recibe un haber que la deja
+    exactamente en cero, y enero la reabre.
 
     Se detecta por el efecto y no por la fecha porque el ejercicio fiscal no
     tiene que terminar en diciembre, y porque una empresa puede no haber cerrado
@@ -378,8 +378,8 @@ def balance_general(saldos: List[Dict], cuentas: Dict[str, Dict],
     # Sin esta separación la ecuación seguía cuadrando (el total es el mismo),
     # pero `resultado_ejercicio` traía la utilidad de TODOS los años juntos y
     # dejaba de articular con el Estado de Resultados del año. Se detectó justo
-    # así: en 2020-12 el Balance decía 35,435,285 y el Estado de Resultados
-    # acumulado 15,395,516 — la diferencia era, al peso, el resultado de 2019.
+    # así: en 2020-12 el resultado del Balance y el del Estado de Resultados
+    # acumulado no coincidían — la diferencia era, al peso, el resultado de 2019.
     ejercicio = 0.0
     for s in saldos:
         if s['anio'] != anio or s['mes'] > mes:

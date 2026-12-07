@@ -41,14 +41,14 @@ FORMA (JSON, lista)
      "observado": {"valor": -1.0},
      "alta": "2030-02-01", "motivo": "...", "reportada_a_contabilidad": true}
 
-    {"id": "ic-NTS-NCS-2024-12",
+    {"id": "ic-AA-BB-2030-01",
      "comprobacion": "cuadre_intercompania",
-     "pareja": "NTS→NCS", "periodo": "2024-12",
-     "observado": {"diferencia": 7500000.0}, "alta": ..., "motivo": ...}
+     "pareja": "AA→BB", "periodo": "2030-01",
+     "observado": {"diferencia": 1000000.0}, "alta": ..., "motivo": ...}
 
-    {"id": "saldos-NCS-NL",
-     "comprobacion": "saldos_intercompania", "pareja": "NCS↔NL",
-     "observado": {"diferencia": 652329.59}, "alta": ..., "motivo": ...}
+    {"id": "saldos-AA-BB",
+     "comprobacion": "saldos_intercompania", "pareja": "AA↔BB",
+     "observado": {"diferencia": 12345.67}, "alta": ..., "motivo": ...}
 
 Las dos intercompañía se casan por su DIFERENCIA: igual (al peso) → conocida;
 otra → cambió y vuelve a ser falla. La de saldos no lleva mes porque se revisa

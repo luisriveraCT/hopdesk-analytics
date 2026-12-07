@@ -14,7 +14,7 @@ este repositorio y qué cuesta atenderlo ahora contra atenderlo después.
 | HTML del tablero | 5,728 líneas, de las cuales **4,869 son un solo `<script>`** |
 | Pruebas | **21,239**, todas pasan |
 | `index.html` publicado | 1,536 KB, de los cuales ~1,172 KB son JSON incrustado |
-| Datos que baja **cada** visitante | 7.9 MB (155,434 facturas) |
+| Datos que baja **cada** visitante | 7.9 MB (más de cien mil facturas) |
 | **Líneas bajo control de versiones** | **0** |
 | Entornos | 1 (producción) |
 | Dependencias de terceros en la página | 3 librerías de cdnjs + Google Fonts, **sin SRI** |
@@ -78,7 +78,7 @@ pruebas. **Costo después:** el primer error que vea un cliente.
 Este es el que bloquea "muchos usuarios", y el que hay que entender antes de
 elegir nada más.
 
-**Evidencia.** `CHUNKS` baja los 7.9 MB con las 155,434 facturas a cada
+**Evidencia.** `CHUNKS` baja los 7.9 MB con todas las facturas a cada
 visitante. `meta.json`, `kpis.json` y `finanzas.json` van **incrustados** en el
 HTML. Todo el cálculo de agregación ocurre en el navegador (`applyFilters`,
 `aggregateRows`).
@@ -103,11 +103,11 @@ todo. Ni antes ni después.
 ### 4. Muro de volumen en el navegador — **MEDIO, con número**
 
 **Evidencia.** Los arreglos tipados de `R` ocupan ~42 bytes por fila, más un
-string de folio por fila (~40–60 B con sobrecarga). 155,434 facturas ≈ **15 MB**
+string de folio por fila (~40–60 B con sobrecarga). Las facturas de hoy ≈ **15 MB**
 en memoria.
 
 **El muro.** Alrededor de **1 a 2 millones de documentos** el navegador empieza a
-sufrir y en móviles antes. Al ritmo actual (~30,000 facturas al año) el cliente
+sufrir y en móviles antes. Al ritmo actual (decenas de miles de facturas al año) el cliente
 de hoy tiene décadas de margen. **Un cliente nuevo con más volumen lo alcanza el
 primer día.** Es un muro del modelo de negocio, no de Networks.
 

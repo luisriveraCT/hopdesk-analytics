@@ -137,7 +137,7 @@ FACTURAS_CANONICO = {
     'fecha_registro': 'Cuándo se CAPTURÓ el documento, que no es lo mismo que su fecha contable. '
                       'Es lo que permite medir días de cierre y detectar capturas retroactivas.',
 }
-# POR QUÉ `cancelada` NO ES UN CAMPO MÁS: en NG, 16 de 595 facturas están
+# POR QUÉ `cancelada` NO ES UN CAMPO MÁS: en una empresa, varias facturas están
 # canceladas. Sumarlas infla las ventas y el número resultante no coincide con
 # nada — ni con la contabilidad ni con lo que recuerda quien factura. Se extraen SIEMPRE (una factura cancelada es un hecho
 # que existió y a veces hay que explicarlo), pero quien sume tiene que decidir

@@ -128,11 +128,12 @@ SEMILLA_FUENTES = {
 }
 
 # Convenciones de cálculo de este cliente. La de días de pago NO es la clásica,
-# y la razón está medida: el costo de ventas de este grupo es el 5.8% de los
-# ingresos en su empresa más grande, el 0.2% en otra y exactamente cero en una
-# tercera, porque el diesel, el personal de operación y las rentas de equipo se
-# registran como gastos de operación. Contra esa base los días de pago salían en
-# 365 para una empresa y 1,564 para el consolidado.
+# y la razón está medida: el costo de ventas de este grupo es una parte chica de
+# los ingresos en su empresa más grande, una fracción mínima en otra y
+# exactamente cero en una tercera, porque el diesel, el personal de operación y
+# las rentas de equipo se registran como gastos de operación. Contra esa base los
+# días de pago salían en un año entero para una empresa y en varios años para el
+# consolidado.
 #
 # Si contabilidad reclasifica el costo directo a la clase de costo —que es una
 # de las decisiones que están sobre la mesa—, esto vuelve a 'costo_de_ventas'

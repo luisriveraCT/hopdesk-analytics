@@ -356,9 +356,9 @@ def eliminaciones(anio, mes):
 
     REGLA: se elimina lo que EMPAREJA, no lo que una empresa dice sola.
 
-    Si NCS registra 4,249,838 por cobrar a NL y NL registra 2,953,101 por pagar
-    a NCS, lo que de verdad es una operación entre ambas es la parte común
-    —2,953,101— y la diferencia de 1,296,737 es un problema de conciliación.
+    Si una empresa registra 100 por cobrar a otra y la otra registra 70 por
+    pagar (cifras inventadas), lo que de verdad es una operación entre ambas es
+    la parte común —70— y la diferencia de 30 es un problema de conciliación.
     Eliminar la cifra mayor dejaría el consolidado descuadrado por esa
     diferencia; eliminar solo la común lo deja cuadrado y la diferencia visible
     donde alguien puede resolverla.
@@ -501,14 +501,14 @@ def consolidar(anio, mes, empresas=None):
     #
     # Faltaba: durante un tiempo esta función eliminaba los saldos del balance
     # pero dejaba el Estado de Resultados igual que una suma simple. El
-    # consolidado reportaba 61,480,819 de ingresos cuando 17,514,783 de esos
-    # eran facturas que las empresas se hicieron entre ellas — un 28% inflado.
+    # consolidado reportaba como ingresos, además de los reales, millones en
+    # facturas que las empresas se hicieron entre ellas — muy inflado.
     #
     # Consolidar no crea ni destruye utilidad: la del grupo tiene que ser la
     # suma de las empresas. Eliminar cada lado por su cuenta, SIN MÁS, la
-    # cambiaba por lo que no empareja — pasó en diciembre de 2024: salía 11
-    # millones peor, por tres importes redondos (7.5M, 3.0M y 0.5M) que el
-    # cuadre intercompañía muestra como facturas fechadas en otro mes.
+    # cambiaba por lo que no empareja — ya pasó: salía varios millones peor, por
+    # unos importes redondos que el cuadre intercompañía muestra como facturas
+    # fechadas en otro mes.
     #
     # Por eso se eliminó durante un tiempo solo el MÍNIMO de los dos lados.
     # Cuadraba la utilidad, pero escondía el resto dentro de los ingresos o de
@@ -516,10 +516,10 @@ def consolidar(anio, mes, empresas=None):
     # aunque el costo intercompañía estuviera en el costo del servicio.
     #
     # YA NO SE ELIMINA EL MÍNIMO de los dos lados. Eliminar el mínimo dejaba
-    # el resto dentro del grupo sin decirlo: en noviembre de 2026 una empresa
-    # facturó a otra 17.3 M más de lo que la otra registró ese mes (eran
-    # facturas de enero a octubre fechadas distinto en cada lado), y esos
-    # 17.3 M quedaban como venta a terceros del grupo. Ahora sale todo el
+    # el resto dentro del grupo sin decirlo: una empresa llegó a facturar a otra
+    # varios millones más de lo que la otra registró ese mes (eran facturas de
+    # meses anteriores fechadas distinto en cada lado), y esa diferencia
+    # quedaba como venta a terceros del grupo. Ahora sale todo el
     # ingreso intercompañía y todo el costo intercompañía, cada uno de su
     # renglón, y lo que no empareja se ve en su propio renglón.
     ic = _interco_resultados(cliente, anio, mes, inis)

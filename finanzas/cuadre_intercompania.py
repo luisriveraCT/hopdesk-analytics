@@ -5,7 +5,7 @@
 ===============================================================================
 EL PROBLEMA QUE LO HIZO NECESARIO
 ---------------------------------
-En diciembre de 2026 una empresa del grupo emitió 33 facturas a otra, todas
+En diciembre de 2026 una empresa del grupo emitió decenas de facturas a otra, todas
 fechadas el 30 de noviembre, por servicios de enero a noviembre. La que
 compraba las registró cada una con la fecha del mes del servicio. Los dos lados
 tenían las facturas, pero cada uno en un mes distinto: de enero a octubre el
@@ -31,7 +31,7 @@ en lo facturado contra los ingresos. Fuera de tolerancia es FALLA.
 
 POR QUÉ, ADEMÁS, FACTURA POR FACTURA
 ------------------------------------
-Una diferencia de 17 millones no dice qué hacer. La explicación sí: la factura
+Una diferencia de varios millones no dice qué hacer. La explicación sí: la factura
 de compra trae en `referencia` el folio con que el proveedor la emitió, así que
 cada compra se busca en las ventas de su pareja y la diferencia de cada mes se
 reparte, al peso, en:

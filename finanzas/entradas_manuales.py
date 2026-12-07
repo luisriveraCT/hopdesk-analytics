@@ -461,7 +461,7 @@ def aplicar_a_fila(fila: Dict, resueltas: Dict[str, Dict]) -> Dict:
 
     # REHACER LA CASCADA. Sustituir los ingresos y dejar el EBIT viejo produce
     # una fila donde el renglón de arriba ya está corregido y los de abajo no:
-    # un ingreso de 26 millones con un margen calculado sobre 26.3. Pasó, y lo
+    # el ingreso nuevo con un margen calculado sobre el anterior. Pasó, y lo
     # detectó la prueba que compara las dos pestañas.
     #
     # LA FÓRMULA NO ES LA MISMA QUE LA DE RESPALDO DE `derivar_estado`, Y ESO

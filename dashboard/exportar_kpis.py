@@ -195,7 +195,7 @@ def serie_consolidada(fin, series_empresa):
             # LA UTILIDAD DE OPERACIÓN SE ENTREGA HECHA, igual que en cada
             # empresa. Sin ella, derivar_estado la recalculaba restando la
             # depreciación de unos gastos que YA la incluyen: el Grupo perdía
-            # su depreciación dos veces —58.5 M en doce meses— y su EBITDA, su
+            # su depreciación dos veces —una cifra importante en doce meses— y su EBITDA, su
             # utilidad, su ROE y su flujo salían muy por debajo de la suma de
             # sus empresas. Consolidar no crea ni destruye utilidad.
             'ebit': r['operacion'],
@@ -391,8 +391,8 @@ def bases_de_dias(fila, interco_mes, convenciones):
     # quitarles lo intercompañía, sus ventas a terceros quedan en cero o en
     # negativo —la facturación entre hermanas del mes llega a superar el ingreso
     # registrado en el mayor, por diferencias de fecha entre el documento y su
-    # póliza—. Dividir entre eso produjo días de cobranza de −2,213 y días de
-    # pago de −3,554.
+    # póliza—. Dividir entre eso produjo días de cobranza y días de pago
+    # negativos, de miles de días.
     #
     # Un número negativo de días no se puede leer mal de una sola forma: parece
     # un error de captura, o un cobro anticipado, o cualquier cosa menos lo que
@@ -458,8 +458,9 @@ def leer_convenciones(pol):
 def depurar_dias(r, dias_anio):
     """Suprime las razones de días cuando dejan de describir lo que nombran.
 
-    Una empresa tenía 11,983,235 por cobrar contra 42,000 de ventas a terceros
-    en el mes: días de cobranza, 5,124. La división es correcta y el resultado
+    Una empresa tenía millones por cobrar contra unas pocas decenas de miles de
+    ventas a terceros en el mes: días de cobranza, miles. La división es
+    correcta y el resultado
     no significa nada — el saldo por cobrar no lo explican esas ventas, así que
     no es un plazo de cobranza sino otra cosa (saldos viejos, o partidas que el
     registro intercompañía todavía no reconoce).
@@ -554,7 +555,7 @@ def aviso_costo_inmaterial(series):
 
     Dice la proporción REAL de cada entidad, sin redondear hacia arriba: el
     texto anterior decía «casi todo lo que gasta no es costo del servicio», y
-    para una empresa con 47 % de costo del servicio eso exageraba."""
+    para una empresa cuyo costo del servicio rondaba la mitad eso exageraba."""
     inmateriales = sorted(c for c, s in series.items()
                           if costo_inmaterial_al_cierre(s)[0])
     if not inmateriales:
@@ -663,7 +664,7 @@ def procesar(filas, supuestos, metas, interco=None, conv=None, entradas=None,
         # vez. Antes el tablero buscaba primero en las razones y, si no estaba,
         # en los campos derivados — y esa búsqueda de respaldo deshacía las
         # supresiones: la tasa efectiva se anula en razones() cuando no es
-        # confiable, y reaparecía desde el campo crudo con sus −308%.
+        # confiable, y reaparecía desde el campo crudo con su valor absurdo.
         #
         # Que falte una llave significa ahora una sola cosa: no se pudo
         # calcular. Sin segundas lecturas.

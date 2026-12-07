@@ -168,7 +168,7 @@ def pruebas_sobre_datos_reales():
                   casi(f['ebitda'], f['ebit'] + f['depreciacion']))
             # Volvió a ser un invariante válido al aplicar IFRS/NIF: antes
             # fallaba en NTS diciembre 2022 porque una reversión de
-            # "Amortización - Primas Seguros" por 5.8 millones entraba al D&A.
+            # "Amortización - Primas Seguros" por varios millones entraba al D&A.
             # Bajo la norma, el consumo de un pago anticipado no es
             # amortización de un activo de capital, así que ya no entra.
             check(f'{etq}: EBITDA >= EBIT (D&A no es negativa)',
@@ -397,8 +397,8 @@ def pruebas_sobre_kpis():
 
     # CONSOLIDAR NO CREA NI DESTRUYE UTILIDAD: la depreciación y la utilidad
     # neta del Grupo son la suma de sus empresas. Esta prueba faltaba, y el
-    # Grupo restó su depreciación dos veces durante un tiempo —58.5 M en doce
-    # meses— sin que nada lo marcara.
+    # Grupo restó su depreciación dos veces durante un tiempo —una cifra
+    # importante en doce meses— sin que nada lo marcara.
     # El EBITDA del Grupo es la suma MENOS la diferencia intercompañía: lo
     # vendido menos lo comprado entre empresas va en su propio renglón, debajo
     # de la operación (consolidacion.consolidar), y no dentro del EBITDA.
@@ -570,8 +570,8 @@ def pruebas_sobre_kpis():
                       casi(r['spread_roic_wacc'], r['roic'] - f['wacc'], tol=1e-4))
 
             # --- la tasa efectiva publicada SIEMPRE está dentro de la banda
-            # de confiabilidad. El caso que obligó a cerrarlo: −308% pintado
-            # de verde porque la meta es "menor es mejor".
+            # de confiabilidad. El caso que obligó a cerrarlo: una tasa negativa
+            # absurda pintada de verde porque la meta es "menor es mejor".
             if r.get('tasa_efectiva') is not None:
                 check(f'{eti}: la tasa efectiva publicada es confiable',
                       f.get('tasa_confiable') is True,
@@ -619,11 +619,12 @@ def pruebas_sobre_kpis():
                 # Tolerancia RELATIVA: los cinco factores se publican con seis
                 # decimales y se multiplican entre sí, así que el error de
                 # redondeo se amplifica con la magnitud de cada uno. En un mes
-                # la carga de intereses valía 129.7 y el margen operativo
-                # −0.001447: seis decimales le dejan al margen cuatro cifras
-                # significativas, y multiplicadas por 130 el producto se mueve
-                # en la cuarta. Es precisión de publicación, no un error de
-                # cálculo — la prueba comprueba el cálculo.
+                # la carga de intereses pasaba de cien y el margen operativo
+                # era del orden de una milésima: seis decimales le dejan al
+                # margen cuatro cifras significativas, y multiplicadas por más
+                # de cien el producto se mueve en la cuarta. Es precisión de
+                # publicación, no un error de cálculo — la prueba comprueba el
+                # cálculo.
                 check(f'{eti}: el DuPont multiplica a lo que dice',
                       casi(prod, du['roe_reconstruido'],
                            tol=abs(du['roe_reconstruido']) * 1e-3 + 1e-6))
@@ -668,8 +669,9 @@ def pruebas_sobre_facturas():
     El ERP guarda el total en moneda local (DocTotal) y en la del documento
     (DocTotalFc), y el tipo de cambio que los une. Si local ≠ documento × tipo
     de cambio, uno de los tres está mal capturado — así apareció una venta de
-    2014 con un tipo de cambio de 131,689 que convertía 3,588 dólares en 472
-    millones de pesos, que el Total MXN sumaba como cualquier otra factura.
+    2014 con un tipo de cambio absurdo que convertía unos pocos miles de dólares
+    en cientos de millones de pesos, que el Total MXN sumaba como cualquier otra
+    factura.
 
     Los tres datos vienen del ERP por separado (DocTotal, DocTotalFc, DocRate);
     ninguno se calcula aquí a partir de los otros. Si se calculara, la
@@ -756,7 +758,8 @@ def separar_desfases(serie, fuera):
     son una factura de un mes reconocida en el siguiente, no un dato que
     falta. Se informan aparte. Con media banda y no la banda entera, un mes
     que de verdad se quedó atrás no se esconde detrás de un vecino que lo
-    compensa a medias (pasó con octubre de 2026: 75 % y 106 %)."""
+    compensa a medias (pasó con octubre de 2026: un mes muy bajo y el
+    siguiente apenas arriba de lo habitual)."""
     por_p = {p: (r, med, tol) for p, r, med, tol in fuera}
     orden = sorted(serie)
     desfase = set()
@@ -779,8 +782,8 @@ def intereses_cobrados_por_mes(cuentas, saldos):
     cuyo nombre dice intereses que la empresa cobra.
 
     Se facturan pero se registran como producto financiero, no como ingreso:
-    lo facturado se compara contra ingresos MÁS estos intereses. Sin ellos NL
-    reconocía «el 93 %» de lo que factura y cada mes sin intereses salía como
+    lo facturado se compara contra ingresos MÁS estos intereses. Sin ellos una
+    empresa reconocía solo una parte de lo que factura y cada mes sin intereses salía como
     falla (dic-2024, mar-2025)."""
     from erp.clasificador_cuentas import es_interes_cobrado
     cods = {c['codigo'] for c in cuentas.values()

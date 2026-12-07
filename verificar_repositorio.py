@@ -50,7 +50,7 @@ SENALES = [
     (r'"ingresos":\s*\d{7,}', 'ingresos reales'),
     # La facturación: el resumen del tablero (clientes o proveedores con su
     # nombre, y el agregado mensual) y las cabeceras extraídas del ERP. Faltaban
-    # y una copia de meta-compra.json —1,183 proveedores con sus importes— pasó
+    # y una copia de meta-compra.json —más de mil proveedores con sus importes— pasó
     # por "limpio".
     (r'"clientes":\s*\[\{"n":\s*"[^"]', 'catálogo de clientes o proveedores'),
     (r'"agg":\s*\[\[\d+,\s*\d+', 'agregado mensual de facturación'),

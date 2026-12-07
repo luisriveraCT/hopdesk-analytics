@@ -74,7 +74,7 @@ def cargar(empresa, tipo):
 
     Los archivos extraídos antes de descubrir `CancelStatus` traen `cancelada`
     con tres valores (True/False/None) en vez de `clase_documento`. La
-    equivalencia se verificó exacta contra 29,630 documentos de NCS:
+    equivalencia se verificó exacta contra decenas de miles de documentos:
     tNO↔csNo, tYES↔csYes, None↔csCancellation. Se convierte al leer en lugar
     de obligar a rebajar todo, pero la extracción nueva sí guarda el campo
     explícito: deducir está bien para lo ya descargado, no para lo que viene.

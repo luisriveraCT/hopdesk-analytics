@@ -93,7 +93,7 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
     # suma ahí. Restarla otra vez la descuenta dos veces.
     #
     # El daño medido en un mes real: la utilidad de operación del estado era
-    # 2,631,384 y aquí salía −280,143. La diferencia, 2,911,527, es exactamente
+    # positiva y aquí salía negativa. La diferencia era, al peso, exactamente
     # la depreciación del mes. Y como el EBITDA se arma sumándole de vuelta la
     # depreciación al EBIT, el "EBITDA" publicado terminaba siendo el EBIT: el
     # margen EBITDA del tablero era en realidad el margen operativo.
@@ -135,8 +135,8 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
     if 'tasa_efectiva' in fila and fila.get('tasa_efectiva') is not None:
         # Quien armó la fila ya la calculó Y decidió si es interpretable. No se
         # vuelve a dividir aquí: la versión anterior la recomputaba por su
-        # cuenta y anulaba ese criterio, publicando tasas de −3% y 175% con la
-        # bandera de confiable puesta.
+        # cuenta y anulaba ese criterio, publicando tasas negativas o de tres
+        # cifras con la bandera de confiable puesta.
         f['tasa_estimada'] = False
     elif f.get('impuestos') is not None and f.get('ebt'):
         f['tasa_efectiva'] = _div(f['impuestos'], f['ebt'])
@@ -152,8 +152,8 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
     # QUÉ TASA ENTRA AL NOPAT Y AL ESCUDO FISCAL DEL WACC.
     #
     # Antes entraba siempre el supuesto (0.30), aun teniendo la tasa real del
-    # ERP. No es un detalle: las tasas efectivas medidas de este grupo van de
-    # 37% a 41%, así que el NOPAT salía entre 10% y 16% alto, y con él el ROIC y
+    # ERP. No es un detalle: las tasas efectivas medidas de este grupo quedan
+    # bastante arriba del supuesto, así que el NOPAT salía alto, y con él el ROIC y
     # el spread contra el WACC — que es el indicador del que cuelga la decisión.
     #
     # Se usa la tasa MEDIDA cuando es confiable, y el supuesto cuando no. Cuál
@@ -204,9 +204,9 @@ def derivar_estado(fila, supuestos, fila_anterior=None):
     # componentes, que es aritméticamente lo que sale y financieramente un
     # sinsentido.
     #
-    # Pasó y lo atrapó una prueba: una empresa del grupo con patrimonio de
-    # −28.6 millones daba un peso de capital de −0.63 y un WACC de 3.9%,
-    # cuando su Ke era 11.4% y su deuda neta de impuestos 6.8%. El número se
+    # Pasó y lo atrapó una prueba: una empresa del grupo con patrimonio
+    # negativo de varios millones daba un peso de capital negativo y un WACC
+    # menor que su Ke y que su costo de deuda neto de impuestos. El número se
     # veía perfectamente razonable — más bajo, incluso "mejor".
     #
     # Se suprime y se dice por qué. Una empresa con patrimonio negativo tiene
@@ -316,9 +316,10 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
     #
     # Días de pago: el denominador clásico es el costo de ventas, y eso supone
     # que las compras pasan por ahí. En este grupo no pasan: el costo de ventas
-    # es el 0.2% de los ingresos en una empresa y cero en otra, porque el diesel
-    # y el personal de operación se registran como gastos. Contra esa base el
-    # DPO salía en 365 días para una empresa y 1,564 para el grupo. No era un
+    # es una fracción mínima de los ingresos en una empresa y cero en otra,
+    # porque el diesel y el personal de operación se registran como gastos.
+    # Contra esa base el DPO salía en un año entero para una empresa y en varios
+    # años para el grupo. No era un
     # error de cálculo: era la respuesta correcta a una pregunta mal planteada.
     #
     # Quien llama entrega las bases ya calculadas —sabe de intercompañía y de
@@ -337,7 +338,7 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
     #
     # Tratar los dos casos igual hace que el segundo caiga a la base bruta sin
     # avisar. Pasó: una empresa cuyos días de cobranza se habían suprimido a
-    # propósito volvió a mostrar 187 días, calculados contra ingresos que son
+    # propósito volvió a mostrarlos, calculados contra ingresos que son
     # casi todos facturación a sus propias hermanas.
     base_cob = f['base_cobranza'] if 'base_cobranza' in f else ing
     base_pag = f['base_pago'] if 'base_pago' in f else f.get('costo_servicio')
@@ -397,7 +398,7 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
     # COBERTURA DE INTERESES: SOLO CUANDO HAY INTERESES QUE CUBRIR.
     #
     # El renglón del que sale es el resultado financiero NETO, que incluye los
-    # productos financieros. En 177 de 468 meses de este grupo es negativo — la
+    # productos financieros. En muchos meses de este grupo es negativo — la
     # empresa ganó más por intereses de los que pagó. Dividir entre un número
     # negativo daba una cobertura negativa, que se lee como "no alcanza a pagar
     # sus intereses" cuando pasa exactamente lo contrario. Y con el meta de
@@ -414,11 +415,12 @@ def razones(fila, fila_anterior=None, ttm=None, dias_anio=None, periodos_por_ani
     #
     # Es mensual, y el resultado antes de impuestos de un mes puede ser casi
     # cero o negativo: la división produce cualquier cosa. Medido sobre esta
-    # serie, entre 10 y 36 meses por empresa caen fuera de todo rango usable.
+    # serie, decenas de meses por empresa caen fuera de todo rango usable.
     #
-    # El caso que obligó a cerrarlo: una empresa mostraba una tasa efectiva de
-    # −308% y el semáforo la pintaba VERDE, porque la meta es "menor es mejor" y
-    # −3.08 es menor que 0.30. Un número sin sentido presentado como un logro.
+    # El caso que obligó a cerrarlo: una empresa mostraba una tasa efectiva
+    # negativa de varios cientos por ciento y el semáforo la pintaba VERDE,
+    # porque la meta es "menor es mejor" y un negativo es menor que la meta.
+    # Un número sin sentido presentado como un logro.
     # La bandera `tasa_confiable` ya existía y nadie la consultaba aquí.
     r['tasa_efectiva'] = (f.get('tasa_efectiva')
                           if f.get('tasa_confiable') else None)
@@ -652,7 +654,7 @@ def _k(nombre, unidad, mayor_mejor, familia, ttm=None, monetario=False,
             # "búscalo aquí y si no está, allá" reintroduce en la interfaz el
             # error que se acababa de cerrar en el cálculo: la tasa efectiva se
             # suprime en razones() cuando no es confiable, y la búsqueda de
-            # respaldo la recuperaba del campo crudo —los mismos −308%— sin que
+            # respaldo la recuperaba del campo crudo —el mismo valor absurdo— sin que
             # nada lo dijera.
             'fuente': fuente}
 

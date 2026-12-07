@@ -101,9 +101,9 @@ Se elimina el mismo importe de los ingresos de quien vendió y de los gastos de
 quien compró. Que la utilidad del grupo no cambie es **la prueba** de que la
 eliminación está bien hecha.
 
-Y se elimina **solo lo que empareja**. Si el grupo facturó 52.6 millones entre
-sus empresas pero registró 41.6 de compras, lo que de verdad es una operación
-interna son los 41.6 comunes. Eliminar cada lado por su cuenta cambiaría la
+Y se elimina **solo lo que empareja**. Si el grupo facturó entre sus empresas
+bastante más de lo que registró como compras, lo que de verdad es una operación
+interna es solo la parte común. Eliminar cada lado por su cuenta cambiaría la
 utilidad del grupo por la diferencia.
 
 **Lo que no concilia se revela, no se ajusta.** Ajustarlo sería inventar un
@@ -119,9 +119,9 @@ asiento que nadie hizo.
 
   · **Pago**: contra **costos y gastos de operación en efectivo**, no contra el
     costo de ventas. El denominador clásico supone que las compras pasan por el
-    costo de ventas, y en este grupo no pasan: el costo de ventas es el 0.2% de
-    los ingresos en una empresa y cero en otra. Contra esa base los días de pago
-    daban 365 en una empresa y 1,564 en el consolidado.
+    costo de ventas, y en este grupo no pasan: el costo de ventas es una fracción
+    mínima de los ingresos en una empresa y cero en otra. Contra esa base los días
+    de pago daban un año entero en una empresa y varios años en el consolidado.
 
     **Es configurable.** Si contabilidad reclasifica el costo directo, vuelve a
     la base clásica cambiando un valor.
@@ -183,8 +183,8 @@ EBIT = ingresos − costo − gastos de operación − depreciación
 **La depreciación ya está dentro de los gastos de operación.** Son cuentas de
 clase GASTO y el Estado de Resultados las suma ahí.
 
-En un mes real: la utilidad de operación del estado era 2,631,384 y aquí salía
-−280,143. La diferencia, 2,911,527, era exactamente la depreciación.
+En un mes real: la utilidad de operación del estado era positiva y aquí salía
+negativa. La diferencia era, al peso, exactamente la depreciación.
 
 Como el EBITDA se arma sumándole la depreciación de vuelta al EBIT, **el
 "EBITDA" publicado era el EBIT**. De ahí colgaban NOPAT, ROIC, spread y EVA. El
@@ -199,9 +199,9 @@ recalcula el EBIT, fíjate primero en qué caso estás.
 
 ### 3.2 🔴 Un número sin sentido pintado de verde
 
-Una empresa mostraba una tasa efectiva de impuestos de **−308%** y el semáforo
-la pintaba **verde**, porque la meta es "menor es mejor" y −3.08 es menor que
-0.30.
+Una empresa mostraba una tasa efectiva de impuestos **negativa de varios cientos
+por ciento** y el semáforo la pintaba **verde**, porque la meta es "menor es
+mejor" y cualquier número negativo es menor que la meta.
 
 La bandera `tasa_confiable` ya existía. **No la consultaba nadie.**
 
@@ -223,14 +223,14 @@ señala la causa.
 
 `razones()` trataba igual "quien llama no calculó la base" y "quien llama
 determinó que no aplica". Resultado: unos días de cobranza que se habían
-suprimido a propósito volvieron a mostrar 187 días, calculados contra ingresos
+suprimido a propósito volvieron a mostrarse, calculados contra ingresos
 que son casi todos facturación a las empresas hermanas.
 
 **La regla:** se pregunta si la LLAVE está, no si el valor es `None`.
 
 El mismo error reapareció en la interfaz: buscaba el indicador en las razones y,
 si no estaba, en el campo derivado crudo — y esa segunda lectura recuperaba la
-tasa de −308% que el cálculo acababa de suprimir. Por eso el catálogo declara
+tasa absurda que el cálculo acababa de suprimir. Por eso el catálogo declara
 `fuente`: cada indicador vive en **un solo lugar**.
 
 ### 3.5 🟠 Listas paralelas que se separan
@@ -328,8 +328,8 @@ notara.
 ### 3.16 🟡 Una sobrescritura sin rehacer la cascada
 
 Al permitir corregir los ingresos a mano, la fila quedaba con el ingreso
-corregido y el EBIT viejo: 26 millones de ingreso con un margen calculado sobre
-26.3. Lo detectó la prueba que compara las dos pestañas.
+corregido y el EBIT viejo: el ingreso nuevo con un margen calculado sobre el
+anterior. Lo detectó la prueba que compara las dos pestañas.
 
 ---
 
@@ -338,13 +338,13 @@ corregido y el EBIT viejo: 26 millones de ingreso con un margen calculado sobre
 El ERP guarda cada importe tres veces: en moneda local (`DocTotal`), en la del
 documento (`DocTotalFC`) y en la de sistema (`DocTotalSy`). La extracción pedía
 `DocTotal` y `DocTotalSys`, nunca `DocTotalFC`, y el tablero sumaba `DocTotal`
-de las facturas en dólares bajo el nombre "Total USD". Eran pesos: 1,410 M
-"USD" en ventas 2020-2026 contra 73.5 M reales, diecinueve veces de más.
+de las facturas en dólares bajo el nombre "Total USD". Eran pesos: las ventas
+"en USD" de 2020-2026 salían diecinueve veces más grandes que las reales.
 
 Nada lo delataba. Un monto en la columna equivocada se ve idéntico a uno bueno,
 y el texto de ayuda decía con toda seguridad que era "la columna Total USD".
-Lo destapó dividir `DocTotal` entre `DocRate`: salían 775.00, 1,106.00,
-2,212.00 — así se ve una tarifa en dólares.
+Lo destapó dividir `DocTotal` entre `DocRate`: salían cifras redondas, con
+los centavos en cero — así se ve una tarifa en dólares.
 
 De paso apareció el otro: el tipo de cambio "promedio del dólar" promediaba
 también el del euro, que cae dentro del rango plausible de 10 a 35.
@@ -364,12 +364,12 @@ La base antes de impuestos se calculaba como `DocTotal − VatSum`. Pero en SAP
 `DocTotal` es **neto de retenciones**: es lo que se paga o se cobra, ya
 descontados el ISR y el IVA retenidos (`WTAmount`). En toda factura con retención
 —honorarios, arrendamiento, fletes— la Base quedaba corta exactamente por lo
-retenido: 87,697 compras y 8,463 ventas solo de NCS. En toda la historia, 80 M
-en ventas y 43 M en compras.
+retenido: decenas de miles de compras y miles de ventas solo en una empresa. En
+toda la historia, varias decenas de millones en ventas y en compras.
 
 Se encontró al preguntar qué significaba la columna. Se confirmó contra la suma
-de las líneas del documento: líneas por 64,000 → `DocTotal` 71,680, `VatSum`
-10,240, `WTAmount` 2,560 → 71,680 − 10,240 + 2,560 = 64,000.
+de las líneas del documento. Con un ejemplo inventado: líneas por 100 →
+`DocTotal` 112, `VatSum` 16, `WTAmount` 4 → 112 − 16 + 4 = 100.
 
 **La regla:** antes de restar dos campos del ERP, confirma qué incluye cada uno.
 "Total" en un ERP rara vez es solo "subtotal más IVA".

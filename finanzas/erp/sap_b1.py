@@ -357,9 +357,10 @@ class SesionSAP:
         # Comprobación de integridad SOLO en descargas sin filtro, y no en
         # pólizas. Se midió contra este servidor: /$count es correcto sin
         # filtro en el catálogo (ChartOfAccounts -> 337, exacto) y en las
-        # facturas, pero con $filter devuelve basura (un mes con 138 pólizas
-        # reportó 2), y en JournalEntries TAMPOCO sin filtro: el 4-dic-2026
-        # reportó 387 pólizas en una empresa que tiene 221,998. Las pólizas se
+        # facturas, pero con $filter devuelve basura (un mes con más de cien
+        # pólizas reportó 2), y en JournalEntries TAMPOCO sin filtro: el
+        # 4-dic-2026 reportó unos cientos de pólizas en una empresa que tiene
+        # cientos de miles. Las pólizas se
         # bajan por llave y se controlan contra el número máximo (ver
         # indice_polizas), no con este conteo.
         if verificar_total and not max_filas and not filtro and endpoint in CONTEO_PROBADO:
@@ -373,8 +374,8 @@ class SesionSAP:
 
 # Endpoints cuyo /$count SÍ da el total en este Service Layer (medido: el
 # catálogo da 337 exacto y las facturas cuadraron en la extracción del
-# 4-dic-2026). En JournalEntries da basura con filtro y sin filtro (387 contra
-# 221,998), y tampoco es el mes en curso. Donde no está probado no se usa:
+# 4-dic-2026). En JournalEntries da basura con filtro y sin filtro (cientos
+# contra cientos de miles), y tampoco es el mes en curso. Donde no está probado no se usa:
 # un conteo malo tumba descargas buenas.
 CONTEO_PROBADO = {'ChartOfAccounts', 'Invoices', 'PurchaseInvoices'}
 
@@ -535,7 +536,7 @@ def homologar(crudo: List[Dict], que: str, empresa: str = '') -> List[Dict]:
 # Facturas (ventas y compras)
 # ---------------------------------------------------------------------------
 # Campos de CABECERA únicamente. `Invoices` expone 331 campos escalares más las
-# líneas anidadas; pedirlo completo para las ~219,000 facturas del grupo sería
+# líneas anidadas; pedirlo completo para los cientos de miles de facturas del grupo sería
 # descargar cientos de megabytes para usar doce columnas. Las líneas
 # (concepto, flete, servicios) se agregarán como una extracción aparte si se
 # necesitan, porque multiplican el volumen por el número de renglones.
@@ -557,30 +558,33 @@ CAMPOS_FACTURA = ['DocEntry', 'DocNum', 'DocDate', 'CardCode', 'CardName',
 # DocTotal de las facturas en USD llamándolo "Total USD": eran pesos. El error
 # era de 19 veces y nada lo delataba, porque un monto en la columna equivocada
 # se ve idéntico a uno bueno. Lo que lo destapó fue dividir DocTotal entre
-# DocRate: salían 775.00, 1,106.00, 2,212.00 — así se ve una tarifa en dólares.
+# DocRate: salían cifras redondas, con los centavos en cero — así se ve una
+# tarifa en dólares.
 #
 # DOCTOTAL ES NETO DE RETENCIONES. Es lo que de verdad se paga o se cobra: el
 # subtotal, más el IVA, MENOS el ISR y el IVA retenidos (WTAmount). Por eso la
 # base antes de impuestos NO es DocTotal − VatSum: así salía corta justo por lo
-# retenido, en 87,697 compras y 8,463 ventas de NCS. Verificado contra la suma
-# de las líneas del documento: una compra con líneas por 64,000 trae DocTotal
-# 71,680, VatSum 10,240 y WTAmount 2,560 → 71,680 − 10,240 + 2,560 = 64,000.
+# retenido, en decenas de miles de compras y miles de ventas de una sola
+# empresa. Verificado contra la suma de las líneas del documento. Con un
+# ejemplo inventado: una compra con líneas por 100 trae DocTotal 112, VatSum 16
+# y WTAmount 4 → 112 − 16 + 4 = 100.
 # La cabecera no tiene un campo de subtotal; se arma con estos tres, que sí
 # vienen del ERP, y descontando ya cualquier descuento global del documento.
 #
 # En este SAP la moneda local y la de sistema son la misma (lo declara
 # CompanyService_GetAdminInfo: LocalCurrency = SystemCurrency = MXP, y en los
-# 390,983 documentos vigentes DocTotal == DocTotalSys), así que DocTotalSys no aporta
+# cientos de miles de documentos vigentes DocTotal == DocTotalSys), así que DocTotalSys no aporta
 # un tercer dato; se conserva para detectar el día que dejen de coincidir.
 
-# LA CANCELACIÓN TIENE TRES ESTADOS, NO DOS. Verificado en NCS (29,630 ventas):
-#     csNo           27,008   factura normal
-#     csYes           1,311   factura cancelada
-#     csCancellation  1,311   el DOCUMENTO DE CANCELACIÓN que anula a la anterior
+# LA CANCELACIÓN TIENE TRES ESTADOS, NO DOS. Verificado en las ventas de una
+# empresa (decenas de miles):
+#     csNo            la gran mayoría   factura normal
+#     csYes           una minoría       factura cancelada
+#     csCancellation  los mismos        el DOCUMENTO DE CANCELACIÓN que anula a la anterior
 # Los dos últimos coinciden en número porque SAP emite un documento de
 # cancelación por cada factura cancelada. Y —esto es lo que hace daño— el
-# documento de cancelación trae el importe en POSITIVO (se vio uno de
-# $1,497,119). Sumar "todas las facturas" cuenta tres veces la misma operación:
+# documento de cancelación trae el importe en POSITIVO (se vio uno de más de
+# un millón). Sumar "todas las facturas" cuenta tres veces la misma operación:
 # la original, su cancelación y el documento que la cancela.
 #
 # El campo heredado `Cancelled` solo tiene dos valores y deja el documento de
@@ -658,7 +662,7 @@ def extraer_facturas(ses: SesionSAP, tipo: str = 'venta',
     Se descarga SIN filtro de fecha aunque se pida `desde_anio`, y se filtra
     después en memoria. No es descuido: en este Service Layer el filtrado por
     fecha combinado con paginación es justo donde ya aparecieron truncamientos
-    silenciosos, y el volumen por empresa (la mayor tiene 181,000 cabeceras)
+    silenciosos, y el volumen por empresa (la mayor tiene cientos de miles de cabeceras)
     es perfectamente manejable. Se prefiere bajar de más y verificar contra
     `/$count`, que sin filtro sí es fiable, a bajar de menos sin enterarse.
     """
@@ -682,9 +686,9 @@ def extraer_catalogo_cuentas(ses: SesionSAP) -> List[Dict]:
 # =============================================================================
 # SAP no cierra solo las cuentas de resultados contra el capital: hace un cierre
 # TOTAL que deja en cero **también las cuentas de balance**, y las reabre en
-# enero. Verificado en NG: la cuenta de banco cierra noviembre en 259,756.93, en
-# diciembre recibe un haber de 289,023.16 que la deja exactamente en cero, y
-# enero la reabre.
+# enero. Verificado en una empresa: la cuenta de banco cierra noviembre con
+# saldo, en diciembre recibe un haber que la deja exactamente en cero, y enero
+# la reabre.
 #
 # Si esas pólizas se suman como cualquier otra, el Balance de diciembre da CERO
 # en todas las cuentas — y lo peor es que cuadra: 0 = 0 + 0 + 0 cumple la
@@ -695,15 +699,15 @@ def extraer_catalogo_cuentas(ses: SesionSAP) -> List[Dict]:
 # SAP las marca con `OriginalJournal`, así que no hay que adivinar por fecha ni
 # por memo:
 #     ttClosingBalance  → el asiento de cierre (diciembre)
-#     ttOpeningBalance  → el de reapertura (enero; 40 asientos en NG 2026)
+#     ttOpeningBalance  → el de reapertura (enero)
 #
 # Se excluyen LAS DOS, no solo la de cierre. Son un par que se anula: la primera
 # pone en cero y la segunda restaura. Quitando ambas, el libro queda continuo y
 # los saldos cruzan el fin de año como debe ser. Quitar solo una descuadraría
 # el ejercicio siguiente por el monto completo del balance.
 #
-# Un mes normal no trae ninguna de las dos (noviembre 2025: 94 asientos, cero
-# de cierre), así que el filtro no le quita nada a los meses ordinarios.
+# Un mes normal no trae ninguna de las dos (noviembre 2025: decenas de
+# asientos, cero de cierre), así que el filtro no le quita nada a los meses ordinarios.
 ASIENTOS_DE_CIERRE = {'ttClosingBalance', 'ttOpeningBalance'}
 
 
@@ -815,7 +819,7 @@ def indice_polizas(ses: SesionSAP, previo: Optional[Dict[str, List[int]]] = None
 
 
 # EL ÍNDICE SE BAJA COMPLETO EN CADA CORRIDA. Por llave es barato —medido
-# el 4-dic-2026: 221,998 pólizas en 58 s, 296,983 en 83 s, unos 2.5 min las
+# el 4-dic-2026: cientos de miles de pólizas por empresa en uno o dos minutos, unos 2.5 min las
 # cinco empresas—, y así cada corrida comprueba también que no falte ningún
 # número de los ya vistos. Hubo una versión incremental (solo lo nuevo, el
 # completo cada semana) que dependía de /$count para saber si algo se había

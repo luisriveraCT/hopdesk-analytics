@@ -82,7 +82,7 @@ RUBROS: Dict[str, List[str]] = {
         'lease liabilities',
         # Las líneas de crédito revolventes. Faltaban: las «Credilínea» de un
         # banco cuelgan de «Otros Pasivos a Largo Plazo» y ninguna palabra de
-        # arriba las veía, así que 124.9 M de deuda de una empresa quedaban
+        # arriba las veía, así que una deuda importante de una empresa quedaba
         # fuera de la deuda neta, del apalancamiento y del ROIC.
         'credilinea', 'linea de credito', 'lineas de credito', 'credito revolvente',
         'credito simple', 'prestamo quirografario', 'credit line', 'revolving credit',
@@ -496,8 +496,8 @@ def fila_financiera(ini: str, anio: int, mes: int, datos=None,
         # OTROS INGRESOS NO RECURRENTES. Vender un activo fijo o un inmueble no
         # es ingreso del servicio: sale de los ingresos y —con el costo del
         # activo vendido— del costo, y va a su propio renglón. Si se quedara
-        # en ingresos, la venta de un inmueble subía los ingresos de un mes un
-        # 37 % y el margen bruto con él. El EBIT, el EBITDA y la utilidad NO
+        # en ingresos, la venta de un inmueble subía mucho los ingresos de un
+        # mes y el margen bruto con él. El EBIT, el EBITDA y la utilidad NO
         # cambian (el renglón sigue dentro); el EBITDA recurrente lo excluye.
         ing_nr, costo_nr = cf['ingreso_no_recurrente'], cf['costo_no_recurrente']
         ing = ing - ing_nr
