@@ -53,6 +53,35 @@ from erp import clasificador_cuentas as cl      # noqa: E402
 # uno ya está en el ERP, no en un tablero.
 NIVEL_DETALLE = 2
 
+# Los avisos viajan como un CÓDIGO con sus datos, no como texto: el tablero los
+# traduce con sus claves 'fz.av.<código>' (ES y EN) y los muestra arriba de
+# Estados Financieros. Antes se guardaban como texto en español en una lista
+# que ninguna pantalla leía, así que un respaldo declarado no lo veía nadie.
+# El texto de aquí es solo para la consola; verificar_idiomas lee estos códigos
+# y exige su clave en los dos idiomas.
+AVISOS_TEXTO = {
+    'cuadre_ic': 'No se pudo cuadrar la intercompañía ({err}): el consolidado sale sin ese aviso.',
+    'consolidar': '{p}: no se pudo consolidar ({err})',
+    'cierre': ('{e}: {n} periodo(s) quedaron arrasados por el asiento de cierre de SAP; '
+               'se muestra la última posición real anterior.'),
+    'descuadre': '{n} periodo(s) consolidados no cuadran: {lista}',
+    'tc_respaldo': ('Estado de flujo: la revaluación de la deuda en dólares usa el tipo de cambio '
+                    'inferido de las facturas en dólares, no el FIX de Banxico.'),
+    'flujo_no_cuadra': ('Estado de flujo: {n} mes(es) no cuadran con el Δ efectivo (a los datos '
+                        'les falta un lado de alguna póliza): {lista}'),
+    'flujo_falla': 'No se pudo calcular el estado de flujo de efectivo.',
+}
+
+
+def _aviso(destino, codigo, **datos):
+    assert codigo in AVISOS_TEXTO, codigo
+    destino.append({'k': codigo, 'v': datos})
+
+
+def aviso_texto(a):
+    """El aviso en español, para la consola."""
+    return AVISOS_TEXTO[a['k']].format(**a['v'])
+
 
 def cargar(empresa):
     with open(os.path.join(DATOS_ERP, f'cuentas_{empresa}.json'), encoding='utf-8') as f:
@@ -169,15 +198,14 @@ def consolidado_por_periodo(periodos, empresas):
     try:
         cuadre = cuadre_ic_por_mes(empresas)
     except Exception as e:                                      # noqa: BLE001
-        avisos.append(f'No se pudo cuadrar la intercompañía ({type(e).__name__}): '
-                      f'el consolidado sale sin ese aviso.')
+        _aviso(avisos, 'cuadre_ic', err=type(e).__name__)
         cuadre = {}
     for clave in periodos:
         a, m = (int(x) for x in clave.split('-'))
         try:
             c = co.consolidar(a, m, empresas)
         except Exception as e:
-            avisos.append(f'{clave}: no se pudo consolidar ({type(e).__name__})')
+            _aviso(avisos, 'consolidar', p=clave, err=type(e).__name__)
             continue
         b, r = c['balance'], c['resultados']
         out[clave] = {
@@ -309,9 +337,7 @@ def main():
         print(f'  {ini}: {len(pers)} periodos'
               + (f'  ({n_cierre} marcados como cierre anual)' if n_cierre else ''))
         if n_cierre:
-            salida['avisos'].append(
-                f'{ini}: {n_cierre} periodo(s) quedaron arrasados por el asiento '
-                f'de cierre de SAP; se muestra la última posición real anterior.')
+            _aviso(salida['avisos'], 'cierre', e=ini, n=n_cierre)
 
     salida['periodos'] = [f'{a}-{m:02d}' for (a, m) in sorted(periodos_vistos)]
 
@@ -332,8 +358,7 @@ def main():
         salida['avisos'] += avisos_c
         malos = [k for k, v in cons.items() if abs(v['balance']['descuadre']) > 1]
         if malos:
-            salida['avisos'].append(
-                f'{len(malos)} periodo(s) consolidados no cuadran: {", ".join(malos[:5])}')
+            _aviso(salida['avisos'], 'descuadre', n=len(malos), lista=', '.join(malos[:5]))
         print(f'  consolidado: {len(cons)} periodos'
               + (f', {len(malos)} con descuadre' if malos else ', todos cuadran'))
 
@@ -348,20 +373,17 @@ def main():
         salida['flujo'] = fe.calcular(cliente, salida['empresas'], anio_min, info)
         salida['flujo_tipo_cambio'] = info.get('fuente_tc')
         if info.get('fuente_tc') != fe.FUENTE_BANXICO:
-            salida['avisos'].append(
-                f'Estado de flujo: la revaluación de la deuda en dólares usa el tipo de '
-                f'cambio {info.get("fuente_tc")}.')
+            _aviso(salida['avisos'], 'tc_respaldo')
         residuos = [f'{e} {p}' for e, est in salida['flujo'].items()
                     for p, f in est.items() if abs(f['residuo']) > 0.5]
         if residuos:
-            salida['avisos'].append(
-                f'Estado de flujo: {len(residuos)} mes(es) no cuadran con el Δ efectivo '
-                f'(a los datos les falta un lado de alguna póliza): {", ".join(residuos[:5])}')
+            _aviso(salida['avisos'], 'flujo_no_cuadra', n=len(residuos),
+                   lista=', '.join(residuos[:5]))
         print(f'  estado de flujo: {len(salida["flujo"])} entidades'
               + (f', {len(residuos)} mes(es) sin cuadrar' if residuos else ', todos cuadran'))
     except Exception as e:                                      # noqa: BLE001
         print(f'  aviso: no se pudo calcular el estado de flujo ({type(e).__name__}: {e})')
-        salida['avisos'].append('No se pudo calcular el estado de flujo de efectivo.')
+        _aviso(salida['avisos'], 'flujo_falla')
         salida['flujo'] = {}
 
     # Se conserva además la SUMA simple, para poder contrastarla contra el
@@ -398,7 +420,7 @@ def main():
     print(f'\nfinanzas.json: {os.path.getsize(ruta) / 1024:.0f} KB · '
           f'{len(salida["empresas"])} empresas · {len(salida["periodos"])} periodos')
     for a in salida['avisos']:
-        print(f'  aviso: {a}')
+        print(f'  aviso: {aviso_texto(a)}')
 
 
 if __name__ == '__main__':

@@ -433,6 +433,7 @@ const KPIS = {series: {G: [
 const kpSerie = c => KPIS.series[c] || [];
 const kpFila = (c, p) => kpSerie(c).find(f => f.periodo === p) || null;
 const kpTTM = () => null;
+const kpCat = k => ({deuda_neta_ebitda: {saldo: true}, spread_roic_wacc: {saldo: true}})[k] || {};
 const kpValor = (f, k) => (f.r || {})[k];
 const kpFmt = (k, v) => k + '=' + v;
 const fzMoneda = v => 'M' + v;

@@ -656,7 +656,9 @@ def _k(nombre, unidad, mayor_mejor, familia, ttm=None, monetario=False,
             # suprime en razones() cuando no es confiable, y la búsqueda de
             # respaldo la recuperaba del campo crudo —el mismo valor absurdo— sin que
             # nada lo dijera.
-            'fuente': fuente}
+            'fuente': fuente,
+            # Si se lee de un SALDO del balance (ver INDICADORES_DE_SALDO).
+            'saldo': False}
 
 
 CATALOGO_KPIS = {
@@ -746,6 +748,23 @@ CATALOGO_KPIS = {
     'prueba_acida':      _k('Prueba del ácido', 'x', True, 'liquidez', en='Quick ratio'),
     'razon_efectivo':    _k('Razón de efectivo', 'x', True, 'liquidez', en='Cash ratio'),
 }
+
+# Los indicadores que se leen de un SALDO del balance al corte (caja, deuda,
+# capital, clientes, proveedores, activo). En un mes a medio registrar esos
+# saldos todavía no son los que van a quedar, así que el tablero de dirección
+# los toma del último mes completo en todas sus tarjetas, y lo dice. Los de
+# puro flujo (ventas, márgenes, cobertura, tasa efectiva) siguen en el mes
+# elegido. Se declara aquí, junto a la definición, para que el titular, «Contra
+# meta» y «Empresa por empresa» no puedan dar dos valores del mismo indicador.
+INDICADORES_DE_SALDO = (
+    'roe', 'roa', 'roic', 'wacc', 'spread_roic_wacc', 'eva', 'rotacion_activos',
+    'dso', 'dio', 'dpo', 'ccc', 'ctn_sobre_ventas',
+    'deuda_entre_patrimonio', 'deuda_neta_ebitda', 'costo_deuda_efectivo', 'razon_deuda',
+    'razon_circulante', 'prueba_acida', 'razon_efectivo',
+)
+for _clave in INDICADORES_DE_SALDO:
+    CATALOGO_KPIS[_clave]['saldo'] = True
+del _clave
 
 # Qué tan cerca de la meta sigue contando como amarillo. Es el valor de
 # arranque, y se puede cambiar desde la configuración del cliente: qué tan estrecha es la banda de tolerancia es

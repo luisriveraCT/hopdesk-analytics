@@ -566,6 +566,9 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
   color:var(--ink-2);font-size:15px;line-height:1;flex:none}
 .gclose:hover{color:var(--crit)}
 .gbody{overflow:auto;padding:6px 16px 16px}
+.perbody{font-size:13px;line-height:1.55;padding:12px 20px 20px}
+.perbody p{margin:0 0 10px}.perbody h4{font-size:13.5px;margin:16px 0 6px}
+.perbody ol{margin:0;padding-left:20px}.perbody li{margin:0 0 6px}
 .gcount{font-size:10.5px;color:var(--muted);padding:9px 16px 0;font-family:var(--mono)}
 /* --- Panel de Ajustes. Comparte .gmodal/.gpanel/.ghead con el glosario a
    propósito: un segundo juego de estilos para el mismo tipo de ventana es la
@@ -974,7 +977,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
       <button data-v="60" aria-pressed="true">60 m</button>
       <button data-v="24" aria-pressed="false">24 m</button>
       <button data-v="12" aria-pressed="false">12 m</button>
-      <button data-v="ytd" aria-pressed="false">YTD</button>
+      <button data-v="ytd" aria-pressed="false" data-i18n="fz.t.ytd">Acumulado del año</button>
     </div>
     <select id="ymFrom" aria-label="Desde"></select>
     <span class="hint">→</span>
@@ -1070,13 +1073,13 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
   <div class="fzbar">
     <span class="flabel" data-i18n="fz.empresa">Empresa</span>
     <div class="bubbles" id="fzEmpresas"></div>
-    <span class="flabel" data-i18n="fz.rango">Rango</span>
+    <span class="flabel" data-i18n="fz.rango">Ventana</span>
     <div class="seg" id="fzTipo" role="group">
       <button data-v="mes" aria-pressed="true" data-i18n="fz.t.mes">Mes</button>
       <button data-v="trim" aria-pressed="false" data-i18n="fz.t.trim">Trimestre</button>
       <button data-v="sem" aria-pressed="false" data-i18n="fz.t.sem">Semestre</button>
       <button data-v="anio" aria-pressed="false" data-i18n="fz.t.anio">Año</button>
-      <button data-v="ytd" aria-pressed="false" data-i18n="fz.t.ytd">Del año a la fecha</button>
+      <button data-v="ytd" aria-pressed="false" data-i18n="fz.t.ytd">Acumulado del año</button>
     </div>
     <span class="flabel" data-i18n="fz.periodo">Periodo</span>
     <select class="txtin" id="fzPeriodo"></select>
@@ -1084,6 +1087,8 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
     <select class="txtin" id="fzComparar"></select>
     <button class="fcolapsar" id="fzNeteo" aria-pressed="false"
       data-i18n="fz.neteo.btn" title="">Netear intercompañía</button>
+    <span style="flex:1"></span>
+    <button class="tbtn" type="button" data-per-ayuda data-i18n="per.btn">¿Cómo leer los periodos?</button>
   </div>
   <div id="fzAviso"></div>
   <div class="grid2" id="fzEstados"></div>
@@ -1113,6 +1118,8 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
       <button data-v="ttm" aria-pressed="true" data-i18n="kp.b.ttm">Últimos 12 meses</button>
       <button data-v="mes" aria-pressed="false" data-i18n="kp.b.mes">Solo el mes</button>
     </div>
+    <span style="flex:1"></span>
+    <button class="tbtn" type="button" data-per-ayuda data-i18n="per.btn">¿Cómo leer los periodos?</button>
   </div>
   <div id="kpAviso"></div>
   <div class="hero" id="kpHero"></div>
@@ -1140,7 +1147,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
   <section class="card" id="kpSerieCard">
     <div class="card-h"><div class="t">
       <h2><span data-i18n="kp.serie.t">Ingresos y margen EBITDA</span><button class="help" type="button" data-help="kp.serie.help">?</button></h2>
-      <p data-i18n="kp.serie.s">Doce meses móviles</p>
+      <p data-i18n="kp.serie.s">Últimos 12 meses, mes a mes</p>
     </div><div class="card-tools"></div></div>
     <div class="plot" id="kpPlot"></div>
     <div class="legend" id="kpLeg"></div>
@@ -1171,6 +1178,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
       <button data-v="mes" aria-pressed="false" data-i18n="kp.b.mes">Solo el mes</button>
     </div>
     <span style="flex:1"></span>
+    <button class="tbtn" type="button" data-per-ayuda data-i18n="per.btn">¿Cómo leer los periodos?</button>
     <button class="tbtn" id="tfAvanzado" data-i18n="an.abrir">Avanzado</button>
   </div>
   <div id="tfAviso"></div>
@@ -1209,10 +1217,10 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
     <input class="txtin anp" id="anP" type="number" min="1" max="12" step="1" value="12" inputmode="numeric">
     <button class="help" type="button" data-help="an.periodicidad.help">?</button>
     <div class="seg" id="anBase" role="group">
-      <button data-v="ttm" aria-pressed="true" data-i18n="an.base.ttm">12 m móviles</button>
+      <button data-v="ttm" aria-pressed="true" data-i18n="an.base.ttm">Últimos 12 meses</button>
       <button data-v="mes" aria-pressed="false" data-i18n="an.base.periodo">Por periodo</button>
     </div>
-    <span class="flabel" data-i18n="an.ventana">Periodo</span>
+    <span class="flabel" data-i18n="an.ventana">Ventana</span>
     <div class="seg" id="anVentana" role="group">
       <button data-v="12">12 m</button><button data-v="24">24 m</button>
       <button data-v="36" aria-pressed="true">36 m</button>
@@ -1308,6 +1316,17 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
     </div>
     <div class="gcount" id="gcount"></div>
     <div class="gbody" id="gbody"></div>
+  </div>
+</div>
+
+<div class="gmodal" id="permodal" role="dialog" aria-modal="true" aria-labelledby="pertitle">
+  <div class="gpanel">
+    <div class="ghead">
+      <h3 id="pertitle" data-i18n="per.t">¿Por qué cada pestaña pide el periodo a su manera?</h3>
+      <span style="flex:1"></span>
+      <button class="gclose" id="perclose" data-i18n-aria="copy.close" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="gbody perbody" id="perbody"></div>
   </div>
 </div>
 
@@ -2034,9 +2053,9 @@ const I18N = {
     'glos.count':'{n} de {tot} términos','glos.vacio':'Sin resultados para "{q}"',
     'tab.facturacion':'Facturación','tab.finanzas':'Estados Financieros',
     'fz.empresa':'Empresa','fz.periodo':'Periodo','fz.comparar':'Comparar con',
-    'fz.rango':'Rango','fz.al':'al',
+    'fz.rango':'Ventana','fz.al':'al',
     'fz.signo':'Los renglones de costo van en positivo y se restan, igual que en cualquier estado de resultados. Un número entre paréntesis es negativo.',
-    'fz.t.mes':'Mes','fz.t.trim':'Trimestre','fz.t.sem':'Semestre','fz.t.anio':'Año','fz.t.ytd':'Acumulado',
+    'fz.t.mes':'Mes','fz.t.trim':'Trimestre','fz.t.sem':'Semestre','fz.t.anio':'Año','fz.t.ytd':'Acumulado del año',
     'fz.nmeses':'{n} meses sumados','fz.cmp.previo':'Periodo anterior',
     'fz.vert.bal':'análisis vertical sobre el activo total',
     'fz.vert.er':'análisis vertical sobre los ingresos',
@@ -2081,12 +2100,20 @@ const I18N = {
     'fz.impuestos':'Impuesto a la utilidad (ISR y PTU)','fz.neta':'Utilidad neta',
     'fz.tasa':'Tasa impositiva efectiva',
     'fz.descuadre':'No cuadra por {v} — revisar la extracción antes de usar estas cifras.',
-    'fz.cmp.nada':'Nada','fz.cmp.anio':'Mismo mes del año anterior','fz.cmp.mes':'Mes anterior',
+    'fz.cmp.nada':'Nada','fz.cmp.anio':'Mismo periodo del año anterior',
     'fz.serie.t':'Evolución','fz.serie.s':'Ingresos y utilidad de operación por mes',
     'fz.serie.help':'Serie mensual de ingresos y utilidad de operación de la empresa seleccionada. Cada punto es el movimiento del mes, no un acumulado.',
     'fz.sindatos':'Todavía no hay estados financieros extraídos para esta empresa. Córrelos con: python actualizar.py --solo-erp',
     'fz.aviso.suma':'Esto es una SUMA de las empresas, no un consolidado: no elimina las operaciones entre ellas. El {pct} de la facturación del grupo es entre sus propias empresas, así que la diferencia no es menor.',
     'fz.aviso.cierre':'Este periodo quedó arrasado por el asiento de cierre anual de SAP. Se muestra la última posición real anterior, que no es el saldo al cierre del ejercicio.',
+    'fz.aviso.incompleto':'{m} todavía no cierra: le falta el asiento de depreciación y sus saldos están a medio registrar. El Balance de ese mes (la caja, sobre todo, mientras no se registre la cobranza) y el resultado van a cambiar. Para leer cifras firmes, elige el último mes cerrado.',
+    'fz.av.cuadre_ic':'No se pudo cuadrar la facturación entre empresas ({err}): el consolidado sale sin ese aviso.',
+    'fz.av.consolidar':'{p}: no se pudo consolidar ({err}).',
+    'fz.av.cierre':'{e}: {n} periodo(s) quedaron arrasados por el asiento de cierre anual del ERP; se muestra la última posición real anterior.',
+    'fz.av.descuadre':'{n} periodo(s) del consolidado no cuadran: {lista}.',
+    'fz.av.tc_respaldo':'Estado de flujo: la revaluación de la deuda en dólares usa el tipo de cambio de respaldo, inferido de las facturas en dólares del mismo día, porque no hay FIX de Banxico.',
+    'fz.av.flujo_no_cuadra':'Estado de flujo: {n} mes(es) no cuadran con el cambio en caja y bancos (a los datos les falta un lado de alguna póliza): {lista}.',
+    'fz.av.flujo_falla':'No se pudo calcular el estado de flujo de efectivo.',
     'tab.direccion':'Dirección','tab.indicadores':'Indicadores',
     'en.periodo':'Periodo',
     'en.guardado.recalc':'Guardado: {n} cambio(s), a nombre de {a}. Los indicadores ya están recalculados.',
@@ -2145,18 +2172,34 @@ const I18N = {
     'aj.ent.abrir':'Abrir la hoja de captura',
     'kp.corte':'Corte','kp.base':'Base',
     'kp.b.ttm':'Últimos 12 meses','kp.b.mes':'Solo el mes',
-    'kp.n.ttm':'Acumulado de doce meses','kp.n.mes':'Movimiento del mes',
+    'kp.n.ttm':'Últimos 12 meses','kp.n.mes':'Movimiento del mes',
     'kp.ebitda':'EBITDA','kp.deingresos':'de los ingresos',
     'kp.spread':'ROIC menos WACC','kp.spread.n':'Positivo significa que el negocio rinde más de lo que cuesta financiarlo',
     'kp.apalanc':'Deuda neta / EBITDA','kp.apalanc.n':'Años de EBITDA que tomaría pagar la deuda',
-    'kp.ing12':'Ingresos de doce meses','kp.margen12':'Margen EBITDA de doce meses',
+    'kp.ing12':'Ingresos de los últimos 12 meses','kp.margen12':'Margen EBITDA de los últimos 12 meses',
     'kp.sem.t':'Contra meta','kp.sem.s':'Indicadores con objetivo definido en configuración',
     'kp.sem.help':'Verde cumple la meta, amarillo queda dentro del 10% y rojo se aleja más. Cada estado lleva también una forma (▲ ● ▼), para que no dependa solo del color. Las metas se editan en la configuración del cliente: no vienen fijas en el programa.',
     'kp.sem.vacio':'No hay metas configuradas, o ninguno de los indicadores con meta se pudo calcular en este corte.',
-    'kp.serie.t':'Ingresos y margen EBITDA','kp.serie.s':'Doce meses móviles',
+    'kp.serie.t':'Ingresos y margen EBITDA','kp.serie.s':'Últimos 12 meses, mes a mes',
     'kp.serie.help':'La línea son los ingresos de los últimos doce meses terminando en cada mes; los puntos de abajo, el margen EBITDA de esa misma ventana. Se dibujan en carriles separados y NO en dos ejes: con dos escalas se puede colocar cada curva donde convenga y sugerir una relación que los datos no tienen.',
     'kp.comp.t':'Empresa por empresa','kp.comp.s':'Al corte seleccionado',
     'kp.comp.help':'La única pregunta que no se puede contestar viendo una empresa a la vez: quién del grupo crea valor y quién lo consume. El renglón del consolidado ya tiene eliminadas las operaciones entre empresas, así que no es la suma de los de arriba.',
+    'kp.comp.saldos':'{p} todavía no cierra: {ind} se leen de un saldo del balance y salen del último mes completo, igual que en las tarjetas de arriba ({det}).',
+    'per.btn':'¿Cómo leer los periodos?',
+    'per.t':'¿Por qué cada pestaña pide el periodo a su manera?',
+    'per.intro':'El tablero contesta preguntas distintas, y cada una necesita mirar el tiempo de otra forma.',
+    'per.fact':'Facturación cuenta facturas. Ahí eliges un rango libre, de un mes a otro. Al abrir muestra los últimos cinco años, y los botones 12 m o Acumulado del año lo ajustan solos. El último mes suele ser el mes en curso, así que todavía está a medias.',
+    'per.fz':'Estados Financieros presenta el Balance, el Estado de Resultados y el Flujo de Efectivo. Primero eliges la ventana (mes, trimestre, semestre, año o acumulado del año) y luego cuál. Resultados y Flujo suman los meses del periodo, porque miden lo que pasó durante él. El Balance no se suma: es la foto al último día. Por eso, en un trimestre, el Balance dice «al» último mes y los otros dos dicen «3 meses sumados». Si el periodo incluye un mes que todavía no cierra, un aviso arriba lo dice: sus cifras van a cambiar.',
+    'per.kp':'Dirección e Indicadores eligen un mes de corte y una base: «Últimos 12 meses», que es la que aparece al abrir, o «Solo el mes». La rentabilidad se lee en doce meses porque un solo mes multiplicado por doce exagera la temporada. Si el mes elegido todavía no cierra, Dirección toma los indicadores de saldo (deuda neta / EBITDA, ROIC y su spread, días de cobranza y de pago, liquidez) del último mes cerrado, en las cinco cifras de arriba, en «Contra meta» y en «Empresa por empresa», y lo dice junto a la cifra. Indicadores muestra el mes elegido tal cual, con su aviso arriba.',
+    'per.an':'Avanzado, dentro de Indicadores, muestra un indicador a lo largo del tiempo. Al abrir enseña los últimos 36 meses.',
+    'per.imp.t':'Importante:',
+    'per.imp':'cada pestaña guarda su propia selección. Cambiar el corte en Dirección no lo cambia en Indicadores ni en Estados Financieros.',
+    'per.cmp.t':'Cómo comparar dos periodos hoy',
+    'per.cmp.1':'Contra el mismo periodo del año pasado: en Estados Financieros elige el periodo y, en «Comparar con», «Mismo periodo del año anterior». La columna Δ te da la variación. En Indicadores, la columna «Hace un año» ya hace esa comparación.',
+    'per.cmp.2':'Contra el periodo inmediato anterior: en Estados Financieros elige «Periodo anterior».',
+    'per.cmp.3':'Dos meses cualesquiera en Dirección o Indicadores: anota las cifras con un corte, cambia el corte y compara. Usa la misma base en las dos lecturas.',
+    'per.cmp.4':'Para ver la tendencia, abre Avanzado: todos los periodos quedan en una sola gráfica.',
+    'per.cmp.5':'Antes de comparar entre pestañas, revisa que las dos digan el mismo mes, porque no se mueven juntas. Y evita el mes en curso: todavía no cierra y sus saldos van a cambiar.',
     'kp.sindatos':'Todavía no hay indicadores calculados. Genéralos con: python dashboard/exportar_kpis.py',
     'kp.sinmeta':'Sin meta configurada',
     'kp.meta.mayor':'Meta: {v} o más','kp.meta.menor':'Meta: {v} o menos',
@@ -2235,7 +2278,7 @@ const I18N = {
     'rc.det.operativa':'operativa','rc.det.ic':'intercompañía',
     'rt.t':'Cálculo de rentabilidad',
     'rt.s':'De los ingresos a la utilidad neta, por empresa y Grupo. Cada renglón se abre en categoría, cuenta y regla.',
-    'rt.help':'El cálculo completo, de los ingresos a la utilidad neta, con las mismas cifras que el resto del tablero. Cada renglón se abre en categoría, luego en cuenta (número y nombre) y al final en la regla que la clasificó, con su confianza, su porqué y su lugar en el catálogo. Cada cifra lleva el signo de su efecto en la utilidad: lo que resta va entre paréntesis, y cada nivel abierto suma exactamente su renglón. El costo del servicio es por función e incluye la depreciación de los equipos con que se presta; por eso, antes del EBITDA, esa depreciación se suma de vuelta. La columna Eliminación IC quita lo que las empresas se facturaron entre sí y que empareja; la utilidad no cambia. La base y el corte son los de la barra de arriba. Al pie se comprueba contra el Estado de Resultados, al peso.',
+    'rt.help':'El cálculo completo, de los ingresos a la utilidad neta, con las mismas cifras que el resto del tablero. Cada renglón se abre en categoría, luego en cuenta (número y nombre) y al final en la regla que la clasificó, con su confianza, su porqué y su lugar en el catálogo. Cada cifra lleva el signo de su efecto en la utilidad: lo que resta va entre paréntesis, y cada nivel abierto suma exactamente su renglón. El costo del servicio es por función e incluye la depreciación de los equipos con que se presta; por eso, antes del EBITDA, esa depreciación se suma de vuelta. La columna Eliminación IC quita de los ingresos todo lo que las empresas se vendieron entre sí, y del costo y el gasto todo lo que se compraron; lo que no coincide queda en el renglón Diferencia intercompañía por conciliar, así que la utilidad del grupo no cambia. Si hubo venta de activo fijo o de inmuebles, el EBITDA recurrente va antes del EBITDA: es el mismo sin esa venta. La base y el corte son los de la barra de arriba. Al pie se comprueba contra el Estado de Resultados, al peso.',
     'rt.base':'{b} al corte {p}. Cambia con la barra de arriba.',
     'rt.abrirtodo':'Abrir todo','rt.cerrartodo':'Cerrar todo','rt.abrir':'Abrir o cerrar',
     'rt.col.concepto':'Concepto','rt.col.ic':'Eliminación IC','rt.col.grupo':'Grupo','rt.col.conf':'Confianza',
@@ -2406,10 +2449,10 @@ const I18N = {
     'an.periodicidad':'Periodicidad',
     'an.periodicidad.help':'Cuántos datos por año: 12 = mensual, 6 = bimestral, 4 = trimestral, 3 = cuatrimestral, 2 = semestral, 1 = anual. Un número más chico suaviza la serie. Cada periodo se calcula con sus propias cifras —el margen de un año es el EBITDA del año entre los ingresos del año—, no promediando meses.',
     'an.p.invalida':'La periodicidad tiene que repartir el año en partes iguales: {l}.',
-    'an.base.ttm':'12 m móviles',
+    'an.base.ttm':'Últimos 12 meses',
     'an.base.periodo':'Por periodo',
     'an.base.solo12':'Solo con periodicidad 12: con periodos más largos, cada dato ya es el periodo entero.',
-    'an.ventana':'Periodo',
+    'an.ventana':'Ventana',
     'an.ventana.custom':'Elegir…',
     'an.dudosos':'Incluir dudosos',
     'an.dudosos.n':'Incluir dudosos ({n})',
@@ -2422,7 +2465,7 @@ const I18N = {
     'an.lista.meta':'Meta',
     'an.lista.varias':'varias',
     'an.lista.meta.help':'Se escribe en: {l}. Los porcentajes se escriben como porcentaje (18 = 18%). Vacía la celda para quitar la meta y oprime Guardar.',
-    'an.sub.ttm':'Mensual, doce meses móviles',
+    'an.sub.ttm':'Mensual, últimos 12 meses',
     'an.sub.mes':'Mensual, el dato del mes',
     'an.sub.p':'{p} periodo(s) por año',
     'an.per.b':'B{n} {a}',
@@ -2498,7 +2541,7 @@ const I18N = {
     'an.rango.hasta':'Fin del rango',
     'an.rango.mover':'Arrastra para mover el rango completo',
     'an.rango.help':'Arrastra los extremos para elegir dónde empieza y dónde termina, arrastra la ventana para moverla entera, o haz clic en la barra para llevar ahí el extremo más cercano. Con el teclado, las flechas mueven el extremo elegido. Los pasos son los periodos de la periodicidad vigente; al cambiarla, el rango se conserva en las mismas fechas. Debajo se ve la silueta de la serie.',
-    'an.base.sinttm':'Es un saldo al cierre (o una tasa, como el WACC): no se acumula, así que no tiene versión de doce meses móviles.',
+    'an.base.sinttm':'Es un saldo al cierre (o una tasa, como el WACC): no se acumula, así que no tiene versión de últimos 12 meses.',
     'an.grupo.corto':'Grupo',
     'an.c.modelo':'Modelo',
     'an.c.modelo.help':'Ajusta un ARIMA/SARIMA en el servidor y dibuja su ajuste (punteado) y su pronóstico con intervalo. Abajo de la gráfica, sus coeficientes y pruebas.',
@@ -2656,7 +2699,7 @@ const I18N = {
     'glos.count':'{n} of {tot} terms','glos.vacio':'No results for "{q}"',
     'tab.facturacion':'Invoicing','tab.finanzas':'Financial Statements',
     'fz.empresa':'Company','fz.periodo':'Period','fz.comparar':'Compare with',
-    'fz.rango':'Range','fz.al':'as of',
+    'fz.rango':'Window','fz.al':'as of',
     'fz.signo':'Cost lines are shown positive and subtracted, as in any income statement. A number in parentheses is negative.',
     'fz.t.mes':'Month','fz.t.trim':'Quarter','fz.t.sem':'Half','fz.t.anio':'Year','fz.t.ytd':'Year to date',
     'fz.nmeses':'{n} months summed','fz.cmp.previo':'Previous period',
@@ -2703,12 +2746,20 @@ const I18N = {
     'fz.impuestos':'Income tax (ISR and profit sharing)','fz.neta':'Net profit',
     'fz.tasa':'Effective tax rate',
     'fz.descuadre':'Out of balance by {v} — check the extraction before using these figures.',
-    'fz.cmp.nada':'Nothing','fz.cmp.anio':'Same month, prior year','fz.cmp.mes':'Prior month',
+    'fz.cmp.nada':'Nothing','fz.cmp.anio':'Same period, prior year',
     'fz.serie.t':'Trend','fz.serie.s':'Revenue and operating profit by month',
     'fz.serie.help':'Monthly series of revenue and operating profit for the selected company. Each point is that month\'s movement, not a cumulative figure.',
     'fz.sindatos':'No financial statements extracted for this company yet. Run: python actualizar.py --solo-erp',
     'fz.aviso.suma':'This is a SUM of the companies, not a consolidation: it does not eliminate transactions between them. {pct} of the group\'s invoicing is between its own companies, so the difference is not minor.',
     'fz.aviso.cierre':'This period was wiped by SAP\'s year-end closing entry. The last real position before it is shown, which is not the year-end balance.',
+    'fz.aviso.incompleto':'{m} has not closed yet: the depreciation entry is missing and its balances are only partly recorded. That month\'s balance sheet (cash above all, until collections are recorded) and its results will change. For firm figures, pick the last closed month.',
+    'fz.av.cuadre_ic':'Intercompany invoicing could not be reconciled ({err}): the consolidated figures come without that notice.',
+    'fz.av.consolidar':'{p}: could not be consolidated ({err}).',
+    'fz.av.cierre':'{e}: {n} period(s) were wiped by the ERP\'s year-end closing entry; the last real position before it is shown.',
+    'fz.av.descuadre':'{n} consolidated period(s) do not balance: {lista}.',
+    'fz.av.tc_respaldo':'Cash flow statement: the revaluation of dollar debt uses the fallback exchange rate, inferred from same-day dollar invoices, because there is no Banxico FIX.',
+    'fz.av.flujo_no_cuadra':'Cash flow statement: {n} month(s) do not tie to the change in cash and banks (the data is missing one side of some journal entry): {lista}.',
+    'fz.av.flujo_falla':'The cash flow statement could not be computed.',
     'tab.direccion':'Leadership','tab.indicadores':'Metrics',
     'en.periodo':'Period',
     'en.guardado.recalc':'Saved: {n} change(s), under {a}. The metrics have been recomputed.',
@@ -2767,18 +2818,34 @@ const I18N = {
     'aj.ent.abrir':'Open the manual entry sheet',
     'kp.corte':'As of','kp.base':'Basis',
     'kp.b.ttm':'Last 12 months','kp.b.mes':'This month only',
-    'kp.n.ttm':'Twelve-month total','kp.n.mes':'Movement for the month',
+    'kp.n.ttm':'Last 12 months','kp.n.mes':'Movement for the month',
     'kp.ebitda':'EBITDA','kp.deingresos':'of revenue',
     'kp.spread':'ROIC less WACC','kp.spread.n':'Positive means the business earns more than it costs to fund',
     'kp.apalanc':'Net debt / EBITDA','kp.apalanc.n':'Years of EBITDA it would take to repay the debt',
-    'kp.ing12':'Twelve-month revenue','kp.margen12':'Twelve-month EBITDA margin',
+    'kp.ing12':'Last-12-months revenue','kp.margen12':'Last-12-months EBITDA margin',
     'kp.sem.t':'Against target','kp.sem.s':'Metrics with a target set in configuration',
     'kp.sem.help':'Green meets the target, amber falls within 10%, red is further off. Each state also carries a shape (▲ ● ▼) so it never depends on color alone. Targets are edited in the client configuration — they are not fixed in the program.',
     'kp.sem.vacio':'No targets are configured, or none of the metrics with a target could be computed for this period.',
-    'kp.serie.t':'Revenue and EBITDA margin','kp.serie.s':'Rolling twelve months',
+    'kp.serie.t':'Revenue and EBITDA margin','kp.serie.s':'Last 12 months, month by month',
     'kp.serie.help':'The line is revenue over the twelve months ending in each month; the dots below are the EBITDA margin over that same window. They are drawn in separate lanes and NOT on two axes: with two scales you can place each curve wherever suits you and imply a relationship the data does not have.',
     'kp.comp.t':'Company by company','kp.comp.s':'As of the selected period',
     'kp.comp.help':'The one question you cannot answer looking at a single company: who in the group creates value and who consumes it. The consolidated row already eliminates transactions between companies, so it is not the sum of the rows above.',
+    'kp.comp.saldos':'{p} has not closed yet: {ind} are read from a balance sheet amount and come from the last complete month, as in the cards above ({det}).',
+    'per.btn':'How to read the periods',
+    'per.t':'Why does each tab ask for the period its own way?',
+    'per.intro':'The dashboard answers different questions, and each one needs to look at time in its own way.',
+    'per.fact':'Invoicing counts invoices. There you pick a free range, from one month to another. It opens on the last five years, and the 12 m or Year to date buttons set it for you. The last month is usually the current one, so it is still half done.',
+    'per.fz':'Financial Statements shows the balance sheet, the income statement and the cash flow statement. First you pick the window (month, quarter, half, year or year to date) and then which one. The income statement and cash flow add up the months of the period, because they measure what happened during it. The balance sheet is not added up: it is the snapshot on the last day. That is why, for a quarter, the balance sheet says «as of» the last month and the other two say «3 months summed». If the period includes a month that has not closed yet, a notice at the top says so: its figures will change.',
+    'per.kp':'Leadership and Metrics pick a cut-off month and a basis: «Last 12 months», which is what opens, or «This month only». Profitability is read over twelve months because a single month times twelve exaggerates the season. If the selected month has not closed yet, Leadership takes the balance-based metrics (net debt / EBITDA, ROIC and its spread, days sales and payables outstanding, liquidity) from the last closed month, in the five figures at the top, in «Against target» and in «Company by company», and says so next to the figure. Metrics shows the selected month as is, with its notice at the top.',
+    'per.an':'Advanced, inside Metrics, shows one metric over time. It opens on the last 36 months.',
+    'per.imp.t':'Important:',
+    'per.imp':'each tab keeps its own selection. Changing the cut-off in Leadership does not change it in Metrics or Financial Statements.',
+    'per.cmp.t':'How to compare two periods today',
+    'per.cmp.1':'Against the same period last year: in Financial Statements pick the period and, in «Compare with», «Same period, prior year». The Δ column gives you the change. In Metrics, the «A year ago» column already makes that comparison.',
+    'per.cmp.2':'Against the period right before: in Financial Statements pick «Previous period».',
+    'per.cmp.3':'Any two months in Leadership or Metrics: note the figures at one cut-off, change the cut-off and compare. Use the same basis in both readings.',
+    'per.cmp.4':'To see the trend, open Advanced: every period sits on a single chart.',
+    'per.cmp.5':'Before comparing across tabs, check that both show the same month, because they do not move together. And avoid the current month: it has not closed yet and its balances will change.',
     'kp.sindatos':'No metrics have been computed yet. Generate them with: python dashboard/exportar_kpis.py',
     'kp.sinmeta':'No target set',
     'kp.meta.mayor':'Target: {v} or more','kp.meta.menor':'Target: {v} or less',
@@ -2857,7 +2924,7 @@ const I18N = {
     'rc.det.operativa':'operating','rc.det.ic':'intercompany',
     'rt.t':'Profitability calculation',
     'rt.s':'From revenue to net income, by company and Group. Each line opens into category, account and rule.',
-    'rt.help':'The full calculation, from revenue to net income, with the same figures as the rest of the dashboard. Each line opens into category, then account (number and name), and finally the rule that classified it, with its confidence, its reason and its place in the chart of accounts. Every figure carries the sign of its effect on profit: what subtracts is in parentheses, and each open level adds up exactly to its line. Cost of service is by function and includes depreciation of the equipment used to deliver it; that is why, before EBITDA, that depreciation is added back. The IC elimination column removes what the companies invoiced each other and that matches; profit does not change. Basis and period are those of the bar above. The footer checks it against the Income Statement, to the peso.',
+    'rt.help':'The full calculation, from revenue to net income, with the same figures as the rest of the dashboard. Each line opens into category, then account (number and name), and finally the rule that classified it, with its confidence, its reason and its place in the chart of accounts. Every figure carries the sign of its effect on profit: what subtracts is in parentheses, and each open level adds up exactly to its line. Cost of service is by function and includes depreciation of the equipment used to deliver it; that is why, before EBITDA, that depreciation is added back. The IC elimination column removes from revenue everything the companies sold each other, and from cost and expenses everything they bought from each other; what does not match stays on the Intercompany difference to reconcile line, so group profit does not change. If fixed assets or property were sold, recurring EBITDA comes before EBITDA: it is the same without that sale. Basis and period are those of the bar above. The footer checks it against the Income Statement, to the peso.',
     'rt.base':'{b} to {p}. Changes with the bar above.',
     'rt.abrirtodo':'Expand all','rt.cerrartodo':'Collapse all','rt.abrir':'Expand or collapse',
     'rt.col.concepto':'Line','rt.col.ic':'IC elimination','rt.col.grupo':'Group','rt.col.conf':'Confidence',
@@ -3028,7 +3095,7 @@ const I18N = {
     'an.periodicidad':'Periodicity',
     'an.periodicidad.help':'Data points per year: 12 = monthly, 6 = bimonthly, 4 = quarterly, 3 = four-monthly, 2 = half-yearly, 1 = yearly. A smaller number smooths the series. Each period is computed from its own figures —a year\'s margin is that year\'s EBITDA over that year\'s revenue—, not by averaging months.',
     'an.p.invalida':'Periodicity must split the year into equal parts: {l}.',
-    'an.base.ttm':'Rolling 12 m',
+    'an.base.ttm':'Last 12 months',
     'an.base.periodo':'Per period',
     'an.base.solo12':'Only with periodicity 12: with longer periods each point already is the whole period.',
     'an.ventana':'Window',
@@ -3044,7 +3111,7 @@ const I18N = {
     'an.lista.meta':'Target',
     'an.lista.varias':'mixed',
     'an.lista.meta.help':'Writes to: {l}. Percentages are typed as percentages (18 = 18%). Clear the cell to remove the target, then press Save.',
-    'an.sub.ttm':'Monthly, rolling twelve months',
+    'an.sub.ttm':'Monthly, last 12 months',
     'an.sub.mes':'Monthly, the month\'s own figure',
     'an.sub.p':'{p} period(s) per year',
     'an.per.b':'B{n} {a}',
@@ -3120,7 +3187,7 @@ const I18N = {
     'an.rango.hasta':'Range end',
     'an.rango.mover':'Drag to move the whole range',
     'an.rango.help':'Drag the ends to choose where it starts and ends, drag the window to move it whole, or click the bar to bring the nearest end there. With the keyboard, the arrows move the focused end. Steps are the periods of the current periodicity; when it changes, the range keeps the same dates. The series outline shows underneath.',
-    'an.base.sinttm':'It is a closing balance (or a rate, like WACC): it does not accumulate, so it has no rolling twelve-month version.',
+    'an.base.sinttm':'It is a closing balance (or a rate, like WACC): it does not accumulate, so it has no last-12-months version.',
     'an.grupo.corto':'Group',
     'an.c.modelo':'Model',
     'an.c.modelo.help':'Fits an ARIMA/SARIMA on the server and draws its fit (dotted) and its forecast with interval. Below the chart, its coefficients and tests.',
@@ -5325,8 +5392,8 @@ const GLOSARIO = [
     en:{t:'Intercompany', d:'An invoice is intercompany when its counterparty is in the configured intercompany registry —by tax ID or ERP partner code—, regardless of who issued it. It is never inferred from the name.'}},
   {cat:'metricas', es:{t:'Ticket promedio', d:'Facturación total entre número de facturas, del periodo y filtros activos en ese momento. Se distorsiona fácilmente por outliers.'},
     en:{t:'Average invoice', d:'Total billed divided by invoice count, for the currently active period/filters. Easily skewed by outliers.'}},
-  {cat:'metricas', es:{t:'YTD', d:'Year To Date / lo que va del año — de enero del año más reciente en los datos a la fecha del último dato disponible.'},
-    en:{t:'YTD', d:'Year to date — from January of the most recent year in the data through the latest available date.'}},
+  {cat:'metricas', es:{t:'Acumulado del año (YTD)', d:'Lo que va del año (en inglés, year to date): de enero al último mes. En Facturación llega hasta el último dato disponible; en Estados Financieros, hasta el mes elegido.'},
+    en:{t:'Year to date (YTD)', d:'From January to the latest month. In Invoicing it runs to the latest available data; in Financial Statements, to the selected month.'}},
   {cat:'metricas', es:{t:'Apilado / 100%', d:'Modo de la gráfica de barras: Apilado muestra montos absolutos; 100% muestra la mezcla porcentual de empresas dentro de cada barra, sin comparar tamaños entre periodos.'},
     en:{t:'Stacked / 100%', d:'Bar chart mode: Stacked shows absolute amounts; 100% shows each bar\'s percentage mix of companies, without comparing size across periods.'}},
   {cat:'metricas', es:{t:'Top N ("Mostrar")', d:'Número de clientes/categorías que se muestran de forma individual antes de agrupar el resto en "Otros".'},
@@ -5361,19 +5428,29 @@ const GLOSARIO = [
     en:{t:'Balance sheet', d:'A snapshot of what the company HAS, OWES and IS WORTH on a date. It is a position, not a flow: a quarter\'s balance sheet is the last month\'s balance, never the sum of the three. Adding them would triple assets — and it would still balance, because it would triple liabilities and equity too.'}},
   {cat:'estados', es:{t:'Estado de Resultados', d:'Lo que la empresa ganó y gastó DURANTE un periodo. Es un flujo: el trimestre sí es la suma de sus tres meses, y el año la de sus doce.'},
     en:{t:'Income statement', d:'What the company earned and spent DURING a period. It is a flow: a quarter is the sum of its three months, and a year the sum of its twelve.'}},
+  {cat:'estados', es:{t:'Estado de Flujo de Efectivo', d:'Por dónde entró y salió el efectivo DURANTE un periodo, en tres secciones: operación, inversión y financiamiento. Es un flujo, como el Estado de Resultados: un trimestre es la suma de sus meses. Parte de la utilidad, le suma lo que no fue efectivo (la depreciación y la diferencia cambiaria de la deuda en dólares) y le suma o resta lo que se movieron las cuentas del balance. El efectivo inicial es el final menos el cambio del periodo, y el estado cuadra al peso con caja y bancos: si algún mes no cuadra, el renglón «No cuadra con el cambio en caja por» dice cuánto, y significa que a los datos les falta un lado de alguna póliza. Los intereses pagados y cobrados van en financiamiento, así que la operación se lee antes de cómo se financia la empresa. Una cuenta que ninguna regla reconoce va a «Cuentas sin clasificar», a la vista. Limitaciones: la inversión en activo fijo va neta de bajas (una venta de equipo se resta de las compras), y el periodo de apertura no tiene estado porque no hay un mes anterior contra el cual medir los cambios.'},
+    en:{t:'Cash flow statement', d:'Where cash came in and went out DURING a period, in three sections: operating, investing and financing. It is a flow, like the income statement: a quarter is the sum of its months. It starts from profit, adds back what was not cash (depreciation and the exchange difference on dollar debt), and adds or subtracts what the balance sheet accounts moved. Opening cash is closing cash minus the change for the period, and the statement ties to the peso with cash and banks: if a month does not tie, the «Does not tie to the change in cash by» line says by how much, meaning the data is missing one side of some journal entry. Interest paid and received goes in financing, so operations are read before how the company is funded. An account no rule recognizes goes to «Unclassified accounts», in plain sight. Limitations: fixed-asset investment is net of disposals (a sale of equipment is subtracted from purchases), and the opening period has no statement because there is no prior month to measure changes against.'}},
   {cat:'estados', es:{t:'Consolidado', d:'El grupo tratado como una sola empresa: se eliminan las operaciones y los saldos entre sus empresas. NO es la suma de las empresas — una parte grande de la facturación del grupo es entre hermanas, y sumarla contaría ventas que el grupo se hizo a sí mismo.'},
     en:{t:'Consolidated', d:'The group treated as one company: transactions and balances between its companies are eliminated. It is NOT the sum of the companies — a large share of group billing is between sisters, and summing it would count sales the group made to itself.'}},
-  {cat:'estados', es:{t:'Eliminación', d:'Quitar del consolidado lo que una empresa del grupo le facturó o le debe a otra. Se elimina el mismo importe de los dos lados, así que la utilidad del grupo no cambia — esa es precisamente la señal de que la eliminación está bien hecha.'},
-    en:{t:'Elimination', d:'Removing from the consolidated figures what one group company billed or owes another. The same amount is removed from both sides, so group profit does not change — that is precisely the sign the elimination is right.'}},
+  {cat:'estados', es:{t:'Eliminación', d:'Quitar del consolidado lo que una empresa del grupo le facturó o le debe a otra. En resultados se quita de los ingresos todo lo que las empresas se vendieron entre sí, y del costo y el gasto todo lo que se compraron. Los dos importes pueden no ser iguales (una factura registrada de un lado y no del otro, o en otro mes); la diferencia va a su propio renglón, «Diferencia intercompañía por conciliar», y gracias a ese renglón la utilidad del grupo sigue siendo la suma de las de sus empresas. En el balance se eliminan los saldos que se deben entre ellas.'},
+    en:{t:'Elimination', d:'Removing from the consolidated figures what one group company billed or owes another. In the income statement, everything the companies sold each other comes out of revenue, and everything they bought from each other comes out of cost and expenses. The two amounts may differ (an invoice recorded on one side and not the other, or in another month); the difference goes on its own line, «Intercompany difference to reconcile», and thanks to that line group profit is still the sum of its companies\' profit. On the balance sheet, the balances they owe each other are eliminated.'}},
+  {cat:'estados', es:{t:'Diferencia intercompañía por conciliar', d:'En el consolidado, lo que las empresas del grupo se vendieron entre sí menos lo que se compraron entre sí. Si las dos partes facturaran y registraran igual, sería cero. Va en su propio renglón, debajo de la utilidad de operación, para que la eliminación no esconda la diferencia: positiva suma a la utilidad del grupo y negativa resta. Cuando aparece, revisa el cuadre entre empresas por pareja y por mes (el aviso de arriba dice cuáles): casi siempre es una factura que una empresa registró y la otra todavía no, o que registró en otro mes.'},
+    en:{t:'Intercompany difference to reconcile', d:'In the consolidated figures, what group companies sold each other minus what they bought from each other. If both sides billed and recorded the same, it would be zero. It goes on its own line, below operating income, so the elimination does not hide the difference: positive adds to group profit and negative subtracts. When it appears, check the intercompany reconciliation by pair and by month (the notice above says which): it is almost always an invoice one company recorded and the other has not yet, or recorded in another month.'}},
+  {cat:'estados', es:{t:'Otros ingresos no recurrentes', d:'La venta de activo fijo y de inmuebles, menos su costo, en su propio renglón. Se saca de los ingresos para que las ventas y los márgenes midan solo la operación que se repite. Queda dentro del EBITDA, porque es dinero que el periodo sí dejó, pero fuera del EBITDA recurrente. Si un mes tiene un EBITDA muy alto, revisa primero este renglón.'},
+    en:{t:'Other non-recurring income', d:'The sale of fixed assets and property, net of its cost, on its own line. It is taken out of revenue so that sales and margins measure only the operations that repeat. It stays inside EBITDA, because it is money the period did leave, but outside recurring EBITDA. If a month shows a very high EBITDA, check this line first.'}},
   {cat:'estados', es:{t:'Vista neteada', d:'Una empresa individual sin lo que le facturó a sus hermanas ni lo que les compró. Mide su aportación real al grupo. La vista de libros —la que va por defecto— es la que cuadra con su contabilidad y con el SAT; ninguna de las dos es "la correcta", contestan preguntas distintas.'},
     en:{t:'Netted view', d:'A single company without what it billed its sister companies or bought from them. It measures its real contribution to the group. The book view — the default — is the one that ties to its accounting and to the tax authority; neither is "the right one", they answer different questions.'}},
   {cat:'estados', es:{t:'Cierre y reapertura anual', d:'Asiento con el que el ERP deja en cero TODAS las cuentas a fin de año, incluidas las de balance, y las reabre en enero. La extracción excluye ese asiento y el de reapertura —son un par que se anula— para que la serie sea continua. Sin eso, el balance al 31 de diciembre leído del libro sale en cero.'},
     en:{t:'Year-end close and reopen', d:'The entry with which the ERP zeroes out ALL accounts at year end, balance-sheet accounts included, and reopens them in January. The extraction excludes that entry and its reopening counterpart — they cancel out — so the series stays continuous. Without that, the December 31 balance sheet read from the ledger comes out as zero.'}},
+  {cat:'estados', es:{t:'Mes incompleto', d:'Un mes al que todavía le falta el asiento de depreciación: la contabilidad no lo ha cerrado. Se marca porque sus cifras van a cambiar: el EBITDA y los márgenes salen más altos de lo que van a quedar, y los saldos (caja, clientes, deuda) están a medio registrar; un banco puede salir negativo porque la cobranza aún no se registra. Por eso Dirección toma los indicadores de saldo (deuda neta / EBITDA, ROIC y su spread, días de cobranza y de pago, liquidez) del último mes completo, en el titular, en «Contra meta» y en «Empresa por empresa», y lo dice junto a la cifra; Estados Financieros avisa cuando el periodo elegido incluye un mes así; Rentabilidad por función lo marca con asterisco; y Avanzado lo deja fuera de la estadística por omisión (ver «Meses dudosos»). Indicadores muestra el mes elegido tal cual, con su aviso arriba.'},
+    en:{t:'Incomplete month', d:'A month still missing its depreciation entry: accounting has not closed it. It is flagged because its figures will change: EBITDA and margins come out higher than they will end up, and balances (cash, customers, debt) are only partly recorded; a bank can show negative because collections are not recorded yet. That is why Leadership takes balance-based metrics (net debt / EBITDA, ROIC and its spread, days sales and payables outstanding, liquidity) from the last complete month, in the headline, in «Against target» and in «Company by company», and says so next to the figure; Financial Statements warns when the selected period includes such a month; Profitability by function marks it with an asterisk; and Advanced leaves it out of the statistics by default (see «Doubtful months»). Metrics shows the selected month as is, with its notice at the top.'}},
 
-  {cat:'razones', es:{t:'EBITDA', d:'Utilidad de operación más depreciación y amortización. Aproxima la generación de efectivo de la operación, antes de decisiones de financiamiento e impuestos. La "A" es amortización de intangibles y de activos por derecho de uso — NO el consumo de un pago anticipado como una prima de seguro, que es gasto corriente.'},
-    en:{t:'EBITDA', d:'Operating income plus depreciation and amortization. It approximates cash generation from operations, before financing and tax decisions. The "A" is amortization of intangibles and right-of-use assets — NOT the consumption of a prepayment such as an insurance premium, which is a current expense.'}},
-  {cat:'razones', es:{t:'Últimos 12 meses (TTM)', d:'Acumulado de los doce meses que terminan en el corte elegido. Es la base por defecto porque cierra un ciclo estacional completo: anualizar un solo mes multiplicándolo por doce convierte un diciembre fuerte en un año espectacular que nunca existió. Sale vacío si no hay doce meses de historia — no se calcula con los que haya.'},
-    en:{t:'Trailing twelve months (TTM)', d:'The total of the twelve months ending at the selected period. It is the default basis because it closes a full seasonal cycle: annualizing a single month by multiplying by twelve turns a strong December into a spectacular year that never existed. It comes out empty if there are not twelve months of history — it is not computed from however many exist.'}},
+  {cat:'razones', es:{t:'EBITDA', d:'Utilidad de operación más depreciación y amortización. Aproxima la generación de efectivo de la operación, antes de decisiones de financiamiento e impuestos. La "A" es amortización de intangibles y de activos por derecho de uso — NO el consumo de un pago anticipado como una prima de seguro, que es gasto corriente. Incluye los otros ingresos no recurrentes (la venta de activo fijo o de inmuebles): el EBITDA recurrente es el mismo sin ellos, y es el que sirve para comparar periodos y empresas.'},
+    en:{t:'EBITDA', d:'Operating income plus depreciation and amortization. It approximates cash generation from operations, before financing and tax decisions. The "A" is amortization of intangibles and right-of-use assets — NOT the consumption of a prepayment such as an insurance premium, which is a current expense. It includes other non-recurring income (the sale of fixed assets or property): recurring EBITDA is the same without it, and it is the one to compare periods and companies with.'}},
+  {cat:'razones', es:{t:'EBITDA recurrente', d:'El EBITDA sin los otros ingresos no recurrentes: sin la venta de activo fijo o de inmuebles. Es la parte que se repite mes con mes, así que es la que sirve para comparar periodos y empresas, y para juzgar si la operación sola alcanza para la deuda. El EBITDA a secas incluye esas ventas y dice cuánto dejó el periodo completo. La tarjeta solo aparece cuando hubo una venta de activo en el periodo; si no la hubo, los dos son iguales.'},
+    en:{t:'Recurring EBITDA', d:'EBITDA without other non-recurring income: without the sale of fixed assets or property. It is the part that repeats month after month, so it is the one to compare periods and companies with, and to judge whether operations alone can carry the debt. Plain EBITDA includes those sales and says what the whole period left. The card only appears when there was an asset sale in the period; otherwise the two are equal.'}},
+  {cat:'razones', es:{t:'Últimos 12 meses (TTM)', d:'Los doce meses que terminan en el corte elegido: los flujos (ventas, EBITDA, flujo de operación) se suman, y los saldos se promedian en esos mismos meses. Es la base por omisión porque cierra un ciclo estacional completo: anualizar un solo mes multiplicándolo por doce convierte un diciembre fuerte en un año espectacular que nunca existió. Todo indicador que lleva un flujo tiene esta versión; los que son puro saldo al cierre (deuda / patrimonio, pasivo / activo, liquidez) y el WACC no, porque un saldo no se acumula. Sale vacío si no hay doce meses de historia: no se calcula con los que haya. En la gráfica de Dirección y en Avanzado, cada punto es la suma de los doce meses que terminan en ese mes.'},
+    en:{t:'Last 12 months (TTM)', d:'The twelve months ending at the selected cut-off: flows (sales, EBITDA, operating cash flow) are summed, and balances are averaged over those same months. It is the default basis because it closes a full seasonal cycle: annualizing a single month by multiplying by twelve turns a strong December into a spectacular year that never existed. Every indicator that involves a flow has this version; pure closing-balance ones (debt / equity, liabilities / assets, liquidity) and WACC do not, because a balance does not accumulate. It comes out empty if there are not twelve months of history: it is not computed from however many exist. On the Leadership chart and in Advanced, each point is the sum of the twelve months ending in that month.'}},
   {cat:'razones', es:{t:'Ventas', d:'Los ingresos del periodo según el Estado de Resultados. En doce meses, las ventas de un año móvil completo. En el Grupo, sin las ventas entre empresas del grupo.'},
     en:{t:'Sales', d:'Revenue for the period per the income statement. On a twelve-month basis, a full rolling year of sales. For the Group, excluding sales between group companies.'}},
   {cat:'razones', es:{t:'Crecimiento de ventas', d:'Cuánto cambiaron las ventas contra el MISMO periodo del año anterior: un mes contra ese mes, un trimestre contra ese trimestre, doce meses contra los doce anteriores. Así la temporada no se lee como crecimiento. Un periodo que no ha terminado no tiene crecimiento.'},
@@ -5460,8 +5537,6 @@ const GLOSARIO = [
     en:{t:'Control limits (MAD)', d:'Bands at ±k σ from the median, with robust σ = 1.4826 × MAD (the median of distances to the median). A period outside them is rare for that indicator and deserves a look.'}},
   {cat:'analisis', es:{t:'Cumplimiento de meta', d:'Cuántos de los periodos vistos habrían alcanzado la meta vigente, según si el indicador es mejor cuando sube o cuando baja.'},
     en:{t:'Target attainment', d:'How many of the periods shown would have met the current target, depending on whether the indicator is better higher or lower.'}},
-  {cat:'analisis', es:{t:'Doce meses móviles (TTM)', d:'La suma de los flujos de los últimos doce meses, y el promedio de los saldos en esos mismos meses. Todo indicador que lleva un flujo tiene esta versión; los que son puro saldo al cierre (deuda / patrimonio, pasivo / activo, liquidez) y el WACC no, porque un saldo no se acumula.'},
-    en:{t:'Rolling twelve months (TTM)', d:'The sum of flows over the last twelve months, and the average of balances over those same months. Every indicator that involves a flow has this version; pure closing-balance ones (debt / equity, liabilities / assets, liquidity) and WACC do not, because a balance does not accumulate.'}},
   {cat:'analisis', es:{t:'ARIMA / SARIMA (p,d,q)(P,D,Q)s', d:'Modelo que explica cada periodo con los anteriores (AR, orden p), con los errores anteriores (MA, orden q) y después de diferenciar la serie d veces. SARIMA agrega lo mismo a distancia de un año (P, D, Q, con s periodos por año). Se estima por máxima verosimilitud en el servidor.'},
     en:{t:'ARIMA / SARIMA (p,d,q)(P,D,Q)s', d:'A model that explains each period with the previous ones (AR, order p), with previous errors (MA, order q), after differencing the series d times. SARIMA adds the same at a one-year distance (P, D, Q, with s periods per year). Estimated by maximum likelihood on the server.'}},
   {cat:'analisis', es:{t:'Estacionariedad y diferenciación (d, D)', d:'Una serie es estacionaria cuando su nivel y su variación no cambian con el tiempo; los modelos ARIMA lo necesitan. Si no lo es, se modela su cambio de un periodo a otro (d = 1) o contra el mismo periodo del año anterior (D = 1).'},
@@ -5512,6 +5587,29 @@ function renderGlosario(q){
 function openGlosario(){ document.getElementById('gmodal').dataset.open='1';
   const s = document.getElementById('gsearch'); renderGlosario(s.value); s.focus(); }
 function closeGlosario(){ document.getElementById('gmodal').dataset.open='0'; }
+
+/* --- «¿Cómo leer los periodos?» ------------------------------------------
+   Por qué cada pestaña de finanzas pide el periodo a su manera y cómo
+   comparar dos periodos hoy. Es el inicio del tutorial: un texto para el
+   dueño, no una lista de reglas. Se pinta al abrir, en el idioma vigente. */
+function perPintar(){
+  const p = k => `<p>${ajEsc(t(k))}</p>`;
+  document.getElementById('perbody').innerHTML =
+    p('per.intro') + p('per.fact') + p('per.fz') + p('per.kp') + p('per.an') +
+    `<p><b>${ajEsc(t('per.imp.t'))}</b> ${ajEsc(t('per.imp'))}</p>` +
+    `<h4>${ajEsc(t('per.cmp.t'))}</h4><ol>` +
+    [t('per.cmp.1'), t('per.cmp.2'), t('per.cmp.3'), t('per.cmp.4'), t('per.cmp.5')]
+      .map(x => `<li>${ajEsc(x)}</li>`).join('') + '</ol>';
+}
+function openPeriodos(){ perPintar(); document.getElementById('permodal').dataset.open = '1'; }
+function closePeriodos(){ document.getElementById('permodal').dataset.open = '0'; }
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('[data-per-ayuda]')) openPeriodos();
+  else if (e.target.id === 'permodal' || e.target.id === 'perclose') closePeriodos();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('permodal').dataset.open === '1') closePeriodos();
+});
 /* ============================================================================
    PANEL DE AJUSTES
    ----------------------------------------------------------------------------
@@ -6499,6 +6597,7 @@ function setLang(l){
   fijarModoMontos(MODO_MONTOS, false);
   if (typeof PESTANA === 'string' && PESTANA !== 'facturacion') activarPestana(PESTANA);
   if (document.getElementById('gmodal').dataset.open==='1') renderGlosario(document.getElementById('gsearch').value);
+  if (document.getElementById('permodal').dataset.open === '1') perPintar();
   // El panel de Ajustes se pinta con innerHTML, así que no lo alcanza el
   // recorrido de [data-i18n] de arriba: hay que repintarlo a mano si está
   // abierto, o se queda en el idioma anterior.
@@ -6922,6 +7021,14 @@ function pctInterco(){
   return total ? (ic / total * 100).toFixed(1) + '%' : '—';
 }
 
+/* Los meses del periodo que todavía no cierran, con la misma marca de los
+   indicadores que usa Dirección. El consolidado y la suma lo son si lo es
+   cualquier empresa (así se calcula la marca del grupo). */
+function fzMesesIncompletos(ini, meses){
+  if (!KPIS || !KPIS.series) return [];
+  const c = (ini === '__CONSOL__' || ini === '__GRUPO__') ? KPIS.clave_grupo : ini;
+  return meses.filter(m => (kpFila(c, m) || {}).mes_incompleto);
+}
 function fzPintar(){
   const ini = FZ.empresa;
   if (!ini || !FZ.periodo){
@@ -6974,6 +7081,17 @@ function fzPintar(){
     avisos.push({cls: '', txt: t('fz.aviso.neteado',
       {ing: fzMoneda(res.__neteado.ingresos), gas: fzMoneda(res.__neteado.gastos)})});
   if (bal && bal.cierre) avisos.push({cls: '', txt: t('fz.aviso.cierre')});
+  // Un mes a medio registrar dentro del periodo se DICE, igual que en
+  // Dirección: sus saldos (la caja, sobre todo) todavía van a cambiar.
+  const incompletos = fzMesesIncompletos(ini, meses);
+  if (incompletos.length)
+    avisos.push({cls: 'fzsuma', txt: ajEsc(t('fz.aviso.incompleto', {m: incompletos.join(', ')}))});
+  // Los avisos del cálculo (exportar_finanzas) llegan como código y datos y
+  // se traducen aquí. El de cierre anual es de una empresa: solo en la suya.
+  for (const a of (FINANZAS.avisos || []))
+    if (typeof a === 'string') avisos.push({cls: '', txt: ajEsc(a)});
+    else if (a.k !== 'cierre' || (a.v || {}).e === ini)
+      avisos.push({cls: '', txt: ajEsc(t('fz.av.' + a.k, a.v))});
   // Cuando el periodo agrega varios meses conviene decir cuáles y, sobre todo,
   // que el Balance NO es una suma. Es la confusión más natural del mundo.
   if (FZ.tipo !== 'mes' && meses.length > 1)
@@ -7291,6 +7409,21 @@ function kpMesCompleto(c, p){
     if (!s[j].mes_incompleto && !s[j].es_apertura) return s[j];
   return null;
 }
+/* La fila de la que se lee UN indicador en Dirección. Los de saldo (el
+   catálogo los marca con `saldo`) salen del último mes completo cuando el
+   corte está incompleto; los de flujo, del mes elegido. El titular, «Contra
+   meta» y «Empresa por empresa» pasan todos por aquí: el mismo indicador no
+   puede dar dos valores en la misma pantalla. */
+function kpEsSaldo(clave){ return kpCat(clave).saldo === true; }
+function kpFilaInd(c, p, clave){
+  const fila = kpFila(c, p);
+  if (!fila || !fila.mes_incompleto || !kpEsSaldo(clave)) return fila;
+  return kpMesCompleto(c, p) || fila;
+}
+/* « · a 2026-10; 2026-11 incompleto» cuando la fila no es la del corte. */
+function kpNotaMes(filaUsada, fila, p){
+  return filaUsada && filaUsada !== fila ? ' · ' + t('kp.titular.mes', {m: filaUsada.periodo, p}) : '';
+}
 
 /* --- Dirección: las cinco cifras ---------------------------------------- */
 function kpHeroPintar(){
@@ -7303,17 +7436,17 @@ function kpHeroPintar(){
   const ing = doce ? kpTTM(c, p, 'ingresos') : fila.ingresos;
   const neta = doce ? kpTTM(c, p, 'utilidad_neta') : fila.utilidad_neta;
   const ebitda = doce ? kpTTM(c, p, 'ebitda') : fila.ebitda;
-  const filaBal = fila.mes_incompleto ? (kpMesCompleto(c, p) || fila) : fila;
-  const mesBal = filaBal === fila ? '' : ' · ' + t('kp.titular.mes', {m: filaBal.periodo, p});
+  const fSpread = kpFilaInd(c, p, 'spread_roic_wacc');
+  const fApal = kpFilaInd(c, p, 'deuda_neta_ebitda');
   const tarjetas = [
     {k: t('fz.ingresos'), v: fzMoneda(ing), n: nota},
     {k: t('kp.ebitda'), v: fzMoneda(ebitda),
      n: kpFmt('margen_ebitda', kpValor(fila, 'margen_ebitda', base)) + ' ' + t('kp.deingresos')},
     {k: t('fz.neta'), v: fzMoneda(neta), n: nota},
-    {k: t('kp.spread'), v: kpFmt('spread_roic_wacc', kpValor(filaBal, 'spread_roic_wacc', base)),
-     n: t('kp.spread.n') + mesBal},
-    {k: t('kp.apalanc'), v: kpFmt('deuda_neta_ebitda', kpValor(filaBal, 'deuda_neta_ebitda', base)),
-     n: t('kp.apalanc.n') + mesBal},
+    {k: t('kp.spread'), v: kpFmt('spread_roic_wacc', kpValor(fSpread, 'spread_roic_wacc', base)),
+     n: t('kp.spread.n') + kpNotaMes(fSpread, fila, p)},
+    {k: t('kp.apalanc'), v: kpFmt('deuda_neta_ebitda', kpValor(fApal, 'deuda_neta_ebitda', base)),
+     n: t('kp.apalanc.n') + kpNotaMes(fApal, fila, p)},
   ];
   cont.innerHTML = tarjetas.map(x =>
     `<div class="h"><span class="k">${ajEsc(x.k)}</span>
@@ -7332,7 +7465,8 @@ function kpSemPintar(){
   // Solo los que de verdad se pudieron calcular. Un semáforo apagado en una
   // rejilla de doce llena la pantalla de huecos sin decir nada.
   const filas = metas
-    .map(k => ({k, v: kpValor(fila, k, base), e: kpEstado(fila, k, base, c)}))
+    .map(k => { const f = kpFilaInd(c, p, k);
+                return {k, v: kpValor(f, k, base), e: kpEstado(f, k, base, c), mes: kpNotaMes(f, fila, p)}; })
     .filter(x => x.v !== null && isFinite(x.v));
   if (!filas.length){
     cont.innerHTML = `<p class="note" style="padding:16px">${t('kp.sem.vacio')}</p>`;
@@ -7342,7 +7476,7 @@ function kpSemPintar(){
     <div class="sem" data-e="${x.e}">
       <span class="f" aria-hidden="true">${kpForma(x.e)}</span>
       <span class="b"><span class="k">${ajEsc(kpNombreInd(x.k))}</span>
-        <span class="m">${ajEsc(kpTextoMeta(x.k, c))}</span></span>
+        <span class="m">${ajEsc(kpTextoMeta(x.k, c) + x.mes)}</span></span>
       <span class="v">${kpFmt(x.k, x.v)}</span>
     </div>`).join('');
 }
@@ -7425,6 +7559,9 @@ function kpComparativo(){
     cols.map(k => `<th class="num">${ajEsc(kpNombreInd(k))}</th>`).join('') +
     '</tr></thead><tbody>';
   let hubo = false;
+  // Qué empresas tomaron sus saldos de otro mes, agrupadas por ese mes: va al
+  // pie de la tabla, porque una celda no tiene dónde decirlo.
+  const otroMes = {};
   for (const c of kpClaves()){
     const fila = kpFila(c, p);
     if (!fila) continue;
@@ -7434,15 +7571,27 @@ function kpComparativo(){
     h += `<tr class="${esGrupo ? 'tot' : ''}"><td>${ajEsc(esGrupo ? kpNombre(c) : c)}</td>
           <td class="num">${fzMoneda(ing)}</td>` +
       cols.map(k => {
-        const v = kpValor(fila, k, base), e = kpEstado(fila, k, base, c);
+        const f = kpFilaInd(c, p, k);
+        if (f && f !== fila){
+          const l = otroMes[f.periodo] = otroMes[f.periodo] || [];
+          if (!l.includes(c)) l.push(c);
+        }
+        const v = kpValor(f, k, base), e = kpEstado(f, k, base, c);
         const col = e === 'Verde' ? 'var(--sem-ok)' : e === 'Rojo' ? 'var(--sem-bad)'
                   : e === 'Amarillo' ? 'var(--sem-warn)' : '';
         return `<td class="num"${col ? ` style="color:${col}"` : ''}>${
           e ? `<span aria-hidden="true">${kpForma(e)}</span> ` : ''}${kpFmt(k, v)}</td>`;
       }).join('') + '</tr>';
   }
+  const meses = Object.keys(otroMes).sort();
+  const pie = meses.length
+    ? `<tfoot><tr><td colspan="${cols.length + 2}"><span class="nota">${ajEsc(t('kp.comp.saldos', {p,
+        ind: cols.filter(kpEsSaldo).map(kpNombreInd).join(', '),
+        det: meses.map(m => `${m}: ${otroMes[m].map(c =>
+          c === KPIS.clave_grupo ? kpNombre(c) : c).join(', ')}`).join(' · ')}))}</span></td></tr></tfoot>`
+    : '';
   document.getElementById('kpComp').innerHTML = hubo
-    ? h + '</tbody>'
+    ? h + '</tbody>' + pie
     : `<tbody><tr><td class="nota" style="padding:16px">${t('kp.sindatos')}</td></tr></tbody>`;
 }
 
@@ -8818,7 +8967,7 @@ function anBarra(){
 }
 /* Los botones de base dicen lo que de verdad se ve. Con periodicidad distinta
    de 12, o con un indicador que no tiene versión de doce meses (los saldos y
-   varias razones del mes), "12 m móviles" no cambiaría nada: se apagan, y el
+   varias razones del mes), "Últimos 12 meses" no cambiaría nada: se apagan, y el
    botón marcado es el que se está usando, no el que quedó guardado. */
 function anPintarBase(){
   const tiene = !!kpCat(AN.kpi).ttm, ttm = anUsaTTM(AN.kpi);

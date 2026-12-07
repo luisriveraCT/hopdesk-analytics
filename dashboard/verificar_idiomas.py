@@ -26,6 +26,7 @@ QUÉ CUENTA COMO USO
 
     python verificar_idiomas.py plantilla.html
 """
+import os
 import re
 import sys
 
@@ -71,6 +72,46 @@ DINAMICAS = [
     ('an.mod.ser.', ['nivel', 'd1', 'd2', 'ds', 'd1ds']),
     ('an.mod.ing.', ['estacional', 'ultimo']),
 ]
+
+
+def _renglones_flujo():
+    """Los renglones del estado de flujo, que se piden con t('fz.fl.r.' + r).
+
+    Se leen de FZ_FLUJO en la propia página, no de una lista copiada aquí: si
+    mañana se agrega un renglón sin su clave, el verificador lo dice en vez de
+    contar la familia como "sin usar" y la pantalla mostrar la clave cruda.
+    """
+    m = re.search(r'^const FZ_FLUJO = \[(.*?)^\];', s, re.S | re.M)
+    if not m:
+        return []
+    out = []
+    for lista in re.findall(r"\[\s*'fz\.fl\.\w+'\s*,\s*'\w+'\s*,\s*\[(.*?)\]\s*\]", m.group(1), re.S):
+        out += re.findall(r"'(\w+)'", lista)
+    return out
+
+
+def _codigos_avisos_finanzas():
+    """Los códigos de los avisos de exportar_finanzas (AVISOS_TEXTO): el
+    tablero los traduce con t('fz.av.' + código), así que cada uno necesita su
+    clave en todos los idiomas."""
+    ruta_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exportar_finanzas.py')
+    m = re.search(r'^AVISOS_TEXTO = \{(.*?)^\}', open(ruta_py, encoding='utf-8').read(),
+                  re.S | re.M)
+    return re.findall(r"^\s+'(\w+)':", m.group(1), re.M) if m else []
+
+
+if "'fz.fl.r.'" in s:
+    RENGLONES_FLUJO = _renglones_flujo()
+    if not RENGLONES_FLUJO:
+        print("La página pide t('fz.fl.r.' + r) pero no se pudo leer FZ_FLUJO.")
+        sys.exit(1)
+    DINAMICAS.append(('fz.fl.r.', RENGLONES_FLUJO))
+if "'fz.av.'" in s:
+    CODIGOS_AVISOS = _codigos_avisos_finanzas()
+    if not CODIGOS_AVISOS:
+        print("La página pide t('fz.av.' + código) pero no se pudo leer AVISOS_TEXTO.")
+        sys.exit(1)
+    DINAMICAS.append(('fz.av.', CODIGOS_AVISOS))
 
 # Los tipos de factura que no son el base. t() busca primero '<tipo>.<clave>'
 # —"Proveedores" donde ventas dice "Clientes"— y si no existe usa la clave de
