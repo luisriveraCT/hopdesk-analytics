@@ -37,8 +37,8 @@ CATALOGO = [
     _c('1112', 'Compensación ISR Ret por Bancos', '111'),
     _c('112', 'Cuentas por Cobrar', '11', True), _c('1121', 'Clientes Nacionales', '112'),
     _c('113', 'Deudores Diversos', '11', True), _c('1131', 'Beta Dos Transportes', '113'),
-    _c('1132', 'Intercam Casa de Bolsa', '113'), _c('1133', 'Gastos por Comprobar', '113'),
-    _c('1135', 'KPTL Mexico Bank', '113'), _c('1136', 'Credilinea Banco en Garantia', '113'),
+    _c('1132', 'Casa de Bolsa Ejemplo', '113'), _c('1133', 'Gastos por Comprobar', '113'),
+    _c('1135', 'Banco Ejemplo', '113'), _c('1136', 'Credilinea Banco en Garantia', '113'),
     _c('1134', 'Cosa Rara', '11'),
     _c('114', 'Impuestos por Recuperar', '11', True), _c('1141', 'IVA Acreditable 16%', '114'),
     _c('115', 'Obras en Proceso', '11', True), _c('1151', 'Nave Norte', '115', True),
@@ -51,7 +51,7 @@ CATALOGO = [
     _c('2', 'Pasivos', acum=True), _c('21', 'Pasivo Corto Plazo', '2', True),
     _c('211', 'Proveedores Nacionales', '21'),
     _c('212', 'Acreedores Diversos', '21', True), _c('2121', 'Beta Dos Transportes', '212'),
-    _c('213', 'ISR Retenido por Bancos', '21'), _c('2122', 'KPTL Mexico Bank', '212'),
+    _c('213', 'ISR Retenido por Bancos', '21'), _c('2122', 'Banco Ejemplo', '212'),
     _c('214', 'Banco Uno Cheques en Transito', '21'), _c('215', 'Sobregiro Bancos', '21'),
     _c('25', 'Otros Pasivos a Largo Plazo', '2', True), _c('251', 'Credilinea Banco USD', '25'),
     _c('252', 'Credilinea Banco MXP', '25'),
@@ -116,7 +116,7 @@ def prueba_clasificar():
                              'empresas': ['BB'], 'porque': 'p'}])
     assert fe.clasificar('1132', cu, 'AA', set(), r2) == 'tesoreria'
     assert fe.clasificar('1132', cu, 'BB', set(), r2) == 'efectivo'
-    assert fe.es_usd('Credilínea Banbajío USD') and not fe.es_usd('Credilinea MXP')
+    assert fe.es_usd('Credito Revolvente Banco USD') and not fe.es_usd('Credilinea MXP')
     for mala in ({'renglon': 'deuda', 'cuentas': ['1'], 'porque': 'p'},
                  {'id': 'x', 'renglon': 'nada', 'cuentas': ['1'], 'porque': 'p'},
                  {'id': 'x', 'renglon': 'deuda', 'porque': 'p'},
@@ -183,7 +183,8 @@ def prueba_cambiaria_deuda():
 
 def prueba_rubros_por_clase():
     """Deuda con costo solo en pasivo y efectivo solo en activo: un mismo nombre
-    en los dos lados (la cuenta de banco de Kapital y sus créditos) cae en el
+    en los dos lados (la cuenta de banco que abre un acreedor y los créditos que
+    deposita ahí) cae en el
     rubro que le toca a cada uno."""
     import mapeo_kpis as mk
     cu = _cuentas()
@@ -191,8 +192,8 @@ def prueba_rubros_por_clase():
     assert mk.rubro_de_cuenta('252', cu) == 'deuda_con_costo'
     viejos = list(mk._TERMINOS)
     try:
-        mk.aplicar_vocabulario_cliente({'deuda_con_costo': ['kptl mexico bank'],
-                                        'efectivo': ['kptl mexico bank']})
+        mk.aplicar_vocabulario_cliente({'deuda_con_costo': ['banco ejemplo'],
+                                        'efectivo': ['banco ejemplo']})
         assert mk.rubro_de_cuenta('1135', cu) == 'efectivo', 'la cuenta de banco (activo)'
         assert mk.rubro_de_cuenta('2122', cu) == 'deuda_con_costo', 'los créditos (pasivo)'
     finally:
