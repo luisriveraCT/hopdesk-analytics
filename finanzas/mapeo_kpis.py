@@ -253,8 +253,11 @@ def rubro_de_cuenta(codigo: str, cuentas: Dict[str, Dict]) -> Optional[str]:
     """
     cadena = _cadena_nombres(codigo, cuentas)
     no_efectivo = not _puede_ser_efectivo(codigo, cuentas, cadena)
+    no_deuda = (cuentas.get(codigo) or {}).get('clase') not in (None, 'PASIVO')
     for termino, rubro in _TERMINOS:
         if rubro == 'efectivo' and no_efectivo:
+            continue
+        if rubro == 'deuda_con_costo' and no_deuda:
             continue
         patron = r'\b' + re.escape(termino) + r'\b'
         for nombre in cadena:
@@ -269,6 +272,15 @@ def rubro_de_cuenta(codigo: str, cuentas: Dict[str, Dict]) -> Optional[str]:
 # efectivo, y en un estado de flujo lo que cuenta es lo que se MUEVE.
 _NO_EFECTIVO = ('isr', 'iva', 'impuesto', 'impuestos', 'retenido', 'retencion',
                 'retenciones', 'compensacion', 'tax', 'withholding')
+
+
+# LA DEUDA CON COSTO ES UN PASIVO, como el efectivo es un activo. Hace falta
+# decirlo porque un mismo nombre puede vivir en los dos lados: «KPTL Mexico
+# Bank» es la cuenta de banco que Kapital abrió (activo) y también los créditos
+# de 15 días que deposita ahí (pasivo). Un término de deuda no puede convertir
+# la cuenta de banco en deuda. Cuando se agregó, ninguna cuenta de activo caía
+# en deuda con costo en las cinco empresas: no movió ninguna cifra.
+DEUDA_SOLO_PASIVO = True
 
 
 def _puede_ser_efectivo(codigo: str, cuentas: Dict[str, Dict], cadena: List[str]) -> bool:

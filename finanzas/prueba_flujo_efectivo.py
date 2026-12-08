@@ -38,6 +38,7 @@ CATALOGO = [
     _c('112', 'Cuentas por Cobrar', '11', True), _c('1121', 'Clientes Nacionales', '112'),
     _c('113', 'Deudores Diversos', '11', True), _c('1131', 'Beta Dos Transportes', '113'),
     _c('1132', 'Intercam Casa de Bolsa', '113'), _c('1133', 'Gastos por Comprobar', '113'),
+    _c('1135', 'KPTL Mexico Bank', '113'), _c('1136', 'Credilinea Banco en Garantia', '113'),
     _c('1134', 'Cosa Rara', '11'),
     _c('114', 'Impuestos por Recuperar', '11', True), _c('1141', 'IVA Acreditable 16%', '114'),
     _c('115', 'Obras en Proceso', '11', True), _c('1151', 'Nave Norte', '115', True),
@@ -50,7 +51,7 @@ CATALOGO = [
     _c('2', 'Pasivos', acum=True), _c('21', 'Pasivo Corto Plazo', '2', True),
     _c('211', 'Proveedores Nacionales', '21'),
     _c('212', 'Acreedores Diversos', '21', True), _c('2121', 'Beta Dos Transportes', '212'),
-    _c('213', 'ISR Retenido por Bancos', '21'),
+    _c('213', 'ISR Retenido por Bancos', '21'), _c('2122', 'KPTL Mexico Bank', '212'),
     _c('214', 'Banco Uno Cheques en Transito', '21'), _c('215', 'Sobregiro Bancos', '21'),
     _c('25', 'Otros Pasivos a Largo Plazo', '2', True), _c('251', 'Credilinea Banco USD', '25'),
     _c('252', 'Credilinea Banco MXP', '25'),
@@ -178,6 +179,24 @@ def prueba_cambiaria_deuda():
     # deuda en pesos no se revalúa
     mxp = [('2030-01', {'1111': 100.0, '252': -100.0}), ('2030-02', {'71': 10.0, '252': -10.0})]
     assert fe.estado_empresa('AA', cu, _movs(mxp), set(), (), tc)['2030-02']['cambiaria_deuda'] == 0
+
+
+def prueba_rubros_por_clase():
+    """Deuda con costo solo en pasivo y efectivo solo en activo: un mismo nombre
+    en los dos lados (la cuenta de banco de Kapital y sus créditos) cae en el
+    rubro que le toca a cada uno."""
+    import mapeo_kpis as mk
+    cu = _cuentas()
+    assert mk.rubro_de_cuenta('1136', cu) != 'deuda_con_costo', 'un activo no es deuda'
+    assert mk.rubro_de_cuenta('252', cu) == 'deuda_con_costo'
+    viejos = list(mk._TERMINOS)
+    try:
+        mk.aplicar_vocabulario_cliente({'deuda_con_costo': ['kptl mexico bank'],
+                                        'efectivo': ['kptl mexico bank']})
+        assert mk.rubro_de_cuenta('1135', cu) == 'efectivo', 'la cuenta de banco (activo)'
+        assert mk.rubro_de_cuenta('2122', cu) == 'deuda_con_costo', 'los créditos (pasivo)'
+    finally:
+        mk._TERMINOS = viejos
 
 
 def prueba_intereses_en_financiamiento():
@@ -481,7 +500,7 @@ def correr():
     casos = [prueba_clasificar, prueba_cuadra_y_operacion_es_caja, prueba_cambiaria_deuda,
              prueba_tipo_de_cambio, prueba_grupo, prueba_paso_9_y_indicador,
              prueba_intereses_en_financiamiento, prueba_titular_mes_completo,
-             prueba_flujo_libre, prueba_fcf_en_razones]
+             prueba_flujo_libre, prueba_fcf_en_razones, prueba_rubros_por_clase]
     fallos = 0
     for p in casos:
         try:
