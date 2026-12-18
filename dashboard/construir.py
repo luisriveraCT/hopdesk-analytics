@@ -145,6 +145,42 @@ def leer_indice(tipo):
         return []
 
 
+# La marca de la familia HopDesk (marino, oro, Lato, radio, sombra) sale de UN
+# solo lugar: el registro de temas de HopDesk (R/tema_registro.R), que la
+# exporta con scripts/generar_tokens_hda.R a tokens_hopdesk.json. Aquí se
+# vuelve un bloque de variables --hd-* (claro, y su par oscuro en los mismos
+# dos selectores que usa la plantilla), y la plantilla las usa por alias:
+# --accent: var(--hd-primario), etc. La paleta de datos (series, escala,
+# semáforo) sigue siendo de este tablero. Si falta el archivo o el marcador,
+# truena: un tablero sin marca saldría con todos sus colores vacíos.
+TOKENS_HOPDESK = os.path.join(HERE, 'tokens_hopdesk.json')
+MARCADOR_TOKENS = '/*__TOKENS_HD__*/'
+
+
+def css_tokens_hopdesk(ruta=TOKENS_HOPDESK):
+    with open(ruta, encoding='utf-8') as f:
+        tk = json.load(f)
+    if tk.get('tema') != 'marca' or not tk.get('claro'):
+        raise SystemExit(f'{ruta}: no es el tema marca de HopDesk o viene vacío')
+
+    def bloque(valores):
+        return ''.join(f'--hd-{k}:{v};' for k, v in valores.items())
+
+    css = f'/* tokens_hopdesk.json · tema {tk["tema"]} · versión {tk.get("version")} */\n'
+    css += ':root{' + bloque(tk['claro']) + '}\n'
+    if tk.get('oscuro'):
+        os_ = bloque(tk['oscuro'])
+        css += ('@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){' + os_ + '}}\n'
+                ':root[data-theme="dark"]{' + os_ + '}\n')
+    return css
+
+
+def incrustar_tokens_hopdesk(html):
+    if html.count(MARCADOR_TOKENS) != 1:
+        raise SystemExit(f'plantilla.html: el marcador {MARCADOR_TOKENS} debe estar una sola vez')
+    return html.replace(MARCADOR_TOKENS, css_tokens_hopdesk())
+
+
 def construir_html(chunk_urls, estaticos, out_path=None, chunk_urls_compra=None):
     """chunk_urls: lista de dicts {'archivo': <url o ruta>, 'n': <filas>}, uno
     por tipo de factura (ventas, compras).
@@ -153,6 +189,7 @@ def construir_html(chunk_urls, estaticos, out_path=None, chunk_urls_compra=None)
     llama a esta función, no esta función."""
     with open(os.path.join(HERE, 'plantilla.html'), encoding='utf-8') as f:
         html = f.read()
+    html = incrustar_tokens_hopdesk(html)
     with open(os.path.join(HERE, 'meta.json'), encoding='utf-8') as f:
         meta = f.read()
     meta_compra = _leer_json_crudo(

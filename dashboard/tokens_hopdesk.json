@@ -1,0 +1,31 @@
+{
+  "version": 30,
+  "tema": "marca",
+  "claro": {
+    "fondo": "#EEECE5",
+    "superficie": "#FFFFFF",
+    "superficie-2": "#F3F1EA",
+    "borde": "#CFC8B6",
+    "texto": "#1A2233",
+    "texto-2": "#5A6474",
+    "texto-tenue": "#5A6782",
+    "primario": "#13213A",
+    "primario-hover": "#24365A",
+    "primario-texto": "#FFFFFF",
+    "primario-suave": "#E3E8F0",
+    "acento": "#C9AE6E",
+    "acento-texto": "#8A6D2C",
+    "foco-color": "#7A5F22",
+    "radio-sm": "12px",
+    "sombra": "0 1px 3px rgba(19, 33, 58, 0.10)",
+    "fuente-texto": "'Lato', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fuente-titulos": "'Fraunces', Georgia, 'Times New Roman', serif"
+  },
+  "oscuro": {
+    "primario": "#8FA6CC",
+    "primario-hover": "#A9BCDB",
+    "primario-texto": "#0E192C",
+    "primario-suave": "#1E2A40",
+    "acento": "#C9AE6E"
+  }
+}

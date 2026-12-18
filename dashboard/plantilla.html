@@ -19,7 +19,7 @@
      el botón de guardar caería al modo archivo sin decir por qué.
      Abierto suelto, el index.html lo ignora: es una etiqueta vacía. -->
 <meta name="shiny-dependency-placeholder" content="">
-<title>Facturación Consolidada Networks</title>
+<title>HopDesk Analytics</title>
 <script src="__ESTATICOS__/lib/jspdf.umd.min.js"></script>
 <script src="__ESTATICOS__/lib/jspdf.plugin.autotable.min.js"></script>
 <script src="__ESTATICOS__/lib/exceljs.min.js"></script>
@@ -152,11 +152,44 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Marca de la familia HopDesk (F1): Lato para el texto y Fraunces solo en el
+   nombre del producto. Los mismos cortes que sirve HopDesk (www/fonts), SIL
+   Open Font License 1.1. Plex Mono se queda para lo técnico (Avanzado). */
+@font-face {
+  font-family: 'Lato';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(__ESTATICOS__/fuentes/lato-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url(__ESTATICOS__/fuentes/lato-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url(__ESTATICOS__/fuentes/fraunces-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* La marca (--hd-*) la incrusta construir.py desde tokens_hopdesk.json, que
+   genera HopDesk desde su registro de temas: un color se cambia allá, no aquí. */
+/*__TOKENS_HD__*/
+
 :root{
-  --plane:#eef0f3; --surface:#fcfcfb; --surface-2:#f5f6f7; --surface-3:#ffffff;
-  --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --plane:var(--hd-fondo); --surface:var(--hd-superficie); --surface-2:var(--hd-superficie-2); --surface-3:var(--hd-superficie);
+  --ink:var(--hd-texto); --ink-2:var(--hd-texto-2); --muted:var(--hd-texto-tenue);
   --grid:#e1e0d9; --axis:#c3c2b7; --line:rgba(11,11,11,.12); --line-2:rgba(11,11,11,.06);
-  --accent:#4a3aa7; --accent-soft:#ece9f8; --accent-ink:#ffffff;
+  --accent:var(--hd-primario); --accent-soft:var(--hd-primario-suave); --accent-ink:var(--hd-primario-texto);
+  --oro:var(--hd-acento);
   --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
   /* Semáforo y avisos, con token propio porque --good/--warn/--crit se
      eligieron para marcas de gráfica sobre fondo claro. El ámbar oscuro que
@@ -176,16 +209,17 @@
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300;
   --seq-1:#86b6ef; --seq-2:#5598e7; --seq-3:#2a78d6; --seq-4:#1c5cab; --seq-5:#104281;
   --split-a:#2a78d6; --split-b:#86b6ef;
-  --shadow:0 1px 2px rgba(11,11,11,.05);
-  --radius:10px;
-  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --shadow:var(--hd-sombra);
+  --radius:var(--hd-radio-sm);
+  --sans:var(--hd-fuente-texto);
+  --serif:var(--hd-fuente-titulos);
   --mono:'IBM Plex Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --plane:#0c0e11; --surface:#1a1a19; --surface-2:#212223; --surface-3:#16171a;
   --ink:#ffffff; --ink-2:#c3c2b7; --muted:#898781;
   --grid:#2c2c2a; --axis:#383835; --line:rgba(255,255,255,.14); --line-2:rgba(255,255,255,.06);
-  --accent:#9085e9; --accent-soft:#23214a; --accent-ink:#0c0e11;
+  --accent:var(--hd-primario); --accent-soft:var(--hd-primario-suave); --accent-ink:var(--hd-primario-texto);
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300;
   --seq-1:#184f95; --seq-2:#1c5cab; --seq-3:#2a78d6; --seq-4:#3987e5; --seq-5:#5598e7;
   --split-a:#3987e5; --split-b:#184f95;
@@ -197,7 +231,7 @@
   --plane:#0c0e11; --surface:#1a1a19; --surface-2:#212223; --surface-3:#16171a;
   --ink:#ffffff; --ink-2:#c3c2b7; --muted:#898781;
   --grid:#2c2c2a; --axis:#383835; --line:rgba(255,255,255,.14); --line-2:rgba(255,255,255,.06);
-  --accent:#9085e9; --accent-soft:#23214a; --accent-ink:#0c0e11;
+  --accent:var(--hd-primario); --accent-soft:var(--hd-primario-suave); --accent-ink:var(--hd-primario-texto);
   --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300;
   --seq-1:#184f95; --seq-2:#1c5cab; --seq-3:#2a78d6; --seq-4:#3987e5; --seq-5:#5598e7;
   --split-a:#3987e5; --split-b:#184f95;
@@ -207,7 +241,7 @@
 }
 
 *{box-sizing:border-box}
-body{margin:0;background:var(--plane);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--plane);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;text-wrap:balance}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
@@ -222,7 +256,8 @@ button,select,input{font:inherit;color:inherit}
    las pestañas—; sube solo mientras tiene un menú abierto. */
 .topbar:has([aria-expanded="true"]){z-index:46}
 .brand{display:flex;align-items:baseline;gap:9px;margin-right:auto;min-width:0}
-.brand b{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand b{font-family:var(--serif);font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand .reticula{flex:none;align-self:center;color:var(--oro)}
 .brand span{font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
 .loadwrap{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink-2);font-family:var(--mono)}
 .loadbar{width:78px;height:4px;border-radius:2px;background:var(--line-2);overflow:hidden}
@@ -292,8 +327,8 @@ main{padding:14px 16px 40px;display:flex;flex-direction:column;gap:14px}
   border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .kpi{background:var(--surface);padding:11px 13px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kpi .k-l{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.kpi .k-v{font-family:var(--mono);font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi .k-s{font-size:10.5px;color:var(--ink-2);font-family:var(--mono)}
+.kpi .k-v{font-family:var(--sans);font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .k-s{font-size:10.5px;color:var(--ink-2);font-family:var(--sans)}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 .card-h{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 9px;border-bottom:1px solid var(--line-2)}
@@ -347,7 +382,7 @@ main{padding:14px 16px 40px;display:flex;flex-direction:column;gap:14px}
 table{border-collapse:collapse;width:100%;font-size:11.5px}
 th,td{padding:5px 10px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line-2)}
 th{position:sticky;top:0;background:var(--surface-2);font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);z-index:1;cursor:pointer}
-td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.num,th.num{text-align:right;font-family:var(--sans);font-variant-numeric:tabular-nums}
 tbody tr:hover{background:var(--surface-2)}
 /* UN TEXTO LARGO SE CORTA CON "…", NUNCA SE ENCIMA. En la tabla de detalle
    (anchos fijos, para poder virtualizarla) un proveedor largo se escribía
@@ -534,7 +569,7 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
   border-radius:7px;padding:7px 9px;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.14);display:none;max-width:260px}
 .tip.tip-help{max-width:300px;line-height:1.5}
 .tip b{display:block;font-size:11px;margin-bottom:3px}
-.tip .r{display:flex;justify-content:space-between;gap:14px;font-family:var(--mono);font-size:11px}
+.tip .r{display:flex;justify-content:space-between;gap:14px;font-family:var(--sans);font-size:11px}
 .tip .r i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
 
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--plane);
@@ -589,14 +624,14 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .fztabla{width:100%;border-collapse:collapse;font-size:12.5px}
 .fztabla th{text-align:left;font-size:10px;font-weight:600;color:var(--muted);
   text-transform:uppercase;letter-spacing:.05em;padding:7px 10px;border-bottom:1px solid var(--line)}
-.fztabla th.num,.fztabla td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.fztabla th.num,.fztabla td.num{text-align:right;font-family:var(--sans);font-variant-numeric:tabular-nums}
 .fztabla td{padding:6px 10px;border-bottom:1px solid var(--line)}
 .fztabla tr.tot td{font-weight:700;border-top:1.5px solid var(--fg);border-bottom:1.5px solid var(--fg)}
 .fztabla tr.sub td{font-weight:600;background:var(--surface-2)}
 .fztabla tr.det td{color:var(--muted);font-size:11.5px}
 .fztabla tr.det td:first-child{padding-left:26px}
-.fztabla td.pct{text-align:right;font-family:var(--mono);color:var(--muted);font-size:11px;width:62px}
-.fztabla td.var{text-align:right;font-family:var(--mono);font-size:11px;width:78px}
+.fztabla td.pct{text-align:right;font-family:var(--sans);color:var(--muted);font-size:11px;width:62px}
+.fztabla td.var{text-align:right;font-family:var(--sans);font-size:11px;width:78px}
 .fzneg{color:var(--crit)}
 .fzpos{color:#15803d}
 .fzaviso{margin:12px 18px 0;padding:9px 13px;border-radius:8px;font-size:11.5px;
@@ -618,7 +653,7 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
   box-shadow:var(--shadow);padding:13px 15px}
 .hero .h .k{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;
   letter-spacing:.05em;display:block;margin-bottom:6px}
-.hero .h .v{font-size:23px;font-weight:600;font-family:var(--mono);
+.hero .h .v{font-size:23px;font-weight:600;font-family:var(--sans);
   font-variant-numeric:tabular-nums;letter-spacing:-.02em;display:block;line-height:1.1}
 .hero .h .n{font-size:11px;color:var(--muted);display:block;margin-top:5px;line-height:1.4}
 .sempanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
@@ -629,7 +664,7 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .sem .b .k{display:block;font-size:11.5px;color:var(--ink-2);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sem .b .m{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
-.sem .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;
+.sem .v{font-family:var(--sans);font-variant-numeric:tabular-nums;font-size:14px;
   font-weight:600;flex:none}
 .sem[data-e="Verde"] .f,.sem[data-e="Verde"] .v{color:var(--sem-ok)}
 .sem[data-e="Amarillo"] .f,.sem[data-e="Amarillo"] .v{color:var(--sem-warn)}
@@ -656,7 +691,7 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
   text-transform:uppercase;letter-spacing:.05em;padding:7px 8px;background:var(--surface-2);
   border-bottom:1px solid var(--line);white-space:nowrap;cursor:default}
 .rttab td{padding:5px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap}
-.rttab td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.rttab td.num{text-align:right;font-family:var(--sans);font-variant-numeric:tabular-nums}
 .rttab td.pct,.rttab th.pct{color:var(--muted);font-size:10.5px;padding-left:2px}
 .rttab th.ic,.rttab td.ic{border-left:1px solid var(--line-2)}
 .rttab th.grupo,.rttab td.grupo{border-left:1px solid var(--line)}
@@ -699,7 +734,7 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .kptab th{text-align:left;font-size:10px;font-weight:600;color:var(--muted);
   text-transform:uppercase;letter-spacing:.05em;padding:7px 10px;
   border-bottom:1px solid var(--line);white-space:nowrap}
-.kptab th.num,.kptab td.num{text-align:right;font-family:var(--mono);
+.kptab th.num,.kptab td.num{text-align:right;font-family:var(--sans);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .kptab td{padding:6px 10px;border-bottom:1px solid var(--line-2)}
 .kptab tr.fam td{font-size:10px;font-weight:600;color:var(--muted);
@@ -710,14 +745,14 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .kptab td.e[data-e="Verde"]{color:var(--sem-ok)}
 .kptab td.e[data-e="Amarillo"]{color:var(--sem-warn)}
 .kptab td.e[data-e="Rojo"]{color:var(--sem-bad)}
-.kptab td.meta{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right}
+.kptab td.meta{font-family:var(--sans);font-size:11px;color:var(--muted);text-align:right}
 .kptab .nota{font-size:11px;color:var(--muted);line-height:1.45}
 .kpjuicio{display:inline-block;font-size:9.5px;font-weight:600;letter-spacing:.04em;
   text-transform:uppercase;padding:1px 5px;border-radius:4px;
   background:var(--aviso-bg);color:var(--aviso-fg);border:1px solid var(--aviso-line)}
 .kpobs{display:inline-block;font-size:9.5px;font-weight:600;letter-spacing:.04em;
   text-transform:uppercase;padding:1px 5px;border-radius:4px;
-  background:var(--accent-soft);color:var(--accent);border:1px solid rgba(74,58,167,.2)}
+  background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)}
 /* ---- Hoja de captura de entradas manuales -------------------------------
    Se parece a una hoja de cálculo a propósito: quien la va a usar lleva años
    capturando en hojas de cálculo, y una interfaz que le pide aprender otra
@@ -754,11 +789,11 @@ th[data-help]{text-decoration:underline dotted var(--axis);text-underline-offset
 .etab caption span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .etab caption .epct{display:inline-block;margin-top:6px;font-size:11px;
   padding:2px 8px;border-radius:5px;background:var(--accent-soft);
-  color:var(--accent);border:1px solid rgba(74,58,167,.2)}
+  color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)}
 .etab th{text-align:left;font-size:10px;font-weight:600;color:var(--muted);
   text-transform:uppercase;letter-spacing:.05em;padding:7px 10px;
   border-bottom:1px solid var(--line);white-space:nowrap}
-.etab th.num,.etab td.num{text-align:right;font-family:var(--mono);
+.etab th.num,.etab td.num{text-align:right;font-family:var(--sans);
   font-variant-numeric:tabular-nums}
 .etab td{padding:5px 10px;border-bottom:1px solid var(--line-2);vertical-align:top}
 .etab tbody tr:hover{background:var(--surface-2)}
@@ -787,7 +822,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
 .epend{display:inline-block;font-size:9.5px;font-weight:600;letter-spacing:.04em;
   text-transform:uppercase;padding:1px 5px;border-radius:4px;margin-left:6px;
   background:var(--accent-soft);color:var(--accent);
-  border:1px solid rgba(74,58,167,.28)}
+  border:1px solid color-mix(in srgb,var(--accent) 28%,transparent)}
 .emotivo{width:100%;border:1px solid var(--line);border-radius:6px;
   padding:4px 8px;font:inherit;font-size:11.5px;background:var(--surface-3);
   color:var(--ink);margin-top:4px}
@@ -816,7 +851,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
 .ajtabla th{text-align:left;font-weight:600;color:var(--muted);font-size:10.5px;text-transform:uppercase;
   letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
 .ajtabla td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.ajtabla td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ajtabla td.num{text-align:right;font-family:var(--sans);font-variant-numeric:tabular-nums}
 .ajchip{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10px;font-weight:600;white-space:nowrap}
 .ajchip.post{background:rgba(220,38,38,.12);color:var(--crit)}
 .ajchip.recla{background:rgba(217,119,6,.14);color:#b45309}
@@ -872,7 +907,7 @@ tr.esob .ecelda{border-color:var(--sem-bad);background:rgba(220,38,38,.09);
 <body>
 
 <div class="topbar"><div class="topbar-in">
-  <div class="brand"><b data-i18n="app.name">Facturación Consolidada</b><span id="brandSub"></span></div>
+  <div class="brand"><svg class="reticula" width="20" height="20" viewBox="0 0 60 60" fill="none" aria-hidden="true"><circle cx="30" cy="30" r="26" stroke="currentColor" stroke-width="2.2" stroke-dasharray="6 4.5" opacity=".75"/><circle cx="30" cy="30" r="15" stroke="currentColor" stroke-width="1.6" opacity=".45"/><path d="M30 1v11M30 48v11M1 30h11M48 30h11" stroke="currentColor" stroke-width="3"/><path d="M30 25l5 5-5 5-5-5z" fill="currentColor"/></svg><b data-i18n="app.name">HopDesk Analytics</b><span id="brandSub"></span></div>
   <div class="loadwrap"><span id="loadTxt" data-i18n="load.loading">Cargando detalle…</span>
     <span class="loadbar"><i id="loadBar"></i></span></div>
   <button class="gbtn" id="btnGlosario"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -1999,7 +2034,7 @@ const ENTRADAS = __ENTRADAS_JSON__;
 /* ====================== i18n ====================== */
 const I18N = {
   es:{
-    'app.name':'Facturación Consolidada','load.loading':'Cargando detalle…','load.ready':'Detalle completo',
+    'app.name':'HopDesk Analytics','load.loading':'Cargando detalle…','load.ready':'Detalle completo',
     'load.error':'Detalle no disponible',
     'load.error.n':'No se pudieron cargar {n} de {tot} archivos de facturación. Las cifras de esta pestaña salen en cero hasta que vuelvan a estar disponibles.',
     'f.empresas':'Empresas','f.todas':'Todas','f.ninguna':'Ninguna','f.interco':'Intercompañía',
@@ -2645,7 +2680,7 @@ const I18N = {
     'nodata':'Sin datos con los filtros actuales'
   },
   en:{
-    'app.name':'Consolidated Billing','load.loading':'Loading detail…','load.ready':'Full detail loaded',
+    'app.name':'HopDesk Analytics','load.loading':'Loading detail…','load.ready':'Full detail loaded',
     'load.error':'Detail unavailable',
     'load.error.n':'{n} of {tot} invoice data files could not be loaded. Figures on this tab read zero until they are available again.',
     'f.empresas':'Companies','f.todas':'All','f.ninguna':'None','f.interco':'Intercompany',
