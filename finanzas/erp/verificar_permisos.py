@@ -253,7 +253,7 @@ def main():
 
     print('\n' + '-' * 79)
     print(' Ruta en SAP: Gestión → Inicialización de sistema → Autorizaciones →')
-    print('              Autorizaciones generales → usuario LARivera → poner "Sólo lectura"')
+    print('              Autorizaciones generales → el usuario de integración → poner "Sólo lectura"')
     print(' IMPORTANTE: los permisos son POR BASE DE DATOS. Hay que repetirlo en las 5.')
     print('-' * 79)
 

@@ -244,11 +244,12 @@ dejaba calculado, publicado y **sin aparecer en ninguna pantalla**.
 
 ### 3.6 🟠 Redondear tasas como si fueran importes
 
-El exportador redondeaba todo a dos decimales. Una tasa libre de riesgo de 0.095
-quedaba en **0.10**. El WACC construido sobre ella dejaba de reproducir el
+El exportador redondeaba todo a dos decimales. Una tasa libre de riesgo de 0.085
+quedaba en **0.09**. El WACC construido sobre ella dejaba de reproducir el
 spread contra el ROIC que se mostraba a su lado.
 
-En pantalla se ve mínimo (16.00% contra 16.01%). En el EVA se mueve en millones.
+En pantalla se ve mínimo (una diferencia en el segundo decimal del porcentaje).
+En el EVA se mueve en millones.
 
 ### 3.7 🟠 Dividir entre ruido de punto flotante
 
@@ -293,7 +294,7 @@ Una celda vacía envenenaba la suma de un año entero.
 
 ### 3.11 🟡 Comparar contra la columna equivocada
 
-Se auditó contra `Importe`, que solo estaba llena al 34%. La columna completa
+Se auditó contra `Importe`, que solo estaba llena en una minoría de las filas. La columna completa
 era `Total MXN`. La auditoría "pasaba" porque comparaba huecos contra huecos.
 
 ### 3.12 🟡 Borrar en S3 sin revisar la respuesta

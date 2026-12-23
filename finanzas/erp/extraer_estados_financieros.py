@@ -12,12 +12,12 @@ archivo no se toca.
 -------------------------------------------------------------------------------
                  [VPN]                      [S3]                  [internet]
    SAP B1  ──────────────►  máquina local  ──────►  snapshot  ──────►  app
-   192.168.14.131          extrae, verifica        JSON en           publicada
+   <servidor>              extrae, verifica        JSON en           publicada
    (IP privada)            y publica               AWS               (solo lee)
 
 El servidor SAP vive en una IP privada. Una app publicada en Connect Cloud no
 lo alcanza, y no es cuestión de configuración: no existe ruta de red entre
-internet y 192.168.14.131, ni debería existir. Así que sí — el plan es el que
+internet y <servidor>, ni debería existir. Así que sí — el plan es el que
 recuerdas, el mismo de HopDesk: **la extracción corre local con VPN, deja un
 snapshot en S3, y la versión publicada solo lee ese snapshot.**
 

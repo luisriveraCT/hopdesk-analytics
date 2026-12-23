@@ -80,7 +80,7 @@ ese ERP sea especial: la columna se agrega aquí, para todos.
 -------------------------------------------------------------------------------
  RESTRICCIÓN DE RED — NO ES UN DETALLE, ES ARQUITECTURA
 -------------------------------------------------------------------------------
-El SAP B1 de Networks vive en una IP privada (192.168.14.131:50000): solo se
+El SAP B1 de Networks vive en una IP privada (<servidor>:50000): solo se
 alcanza desde la red corporativa o por VPN. Comprobado el 2026-09-24: sin VPN
 el Login ni siquiera hace handshake (ConnectTimeout).
 

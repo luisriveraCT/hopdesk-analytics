@@ -352,26 +352,28 @@ def imprimir_analisis(a: Dict) -> None:
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     # Tres tablas del mismo estado, escritas como las escribiría gente distinta.
-    # Si el adaptador sirve, las tres producen el mismo mapeo.
+    # Si el adaptador sirve, las tres producen el mismo mapeo. La empresa y las
+    # cifras son inventadas (repo público): lo que importa es la forma — un
+    # título arriba del encabezado, un costo en cero y una utilidad negativa.
     casos = {
         'español, encabezado en la fila 3, conceptos en columnas': [
-            ['NETWORKS GROUP, S.A. DE C.V.', None, None, None],
+            ['EMPRESA DEMO, S.A. DE C.V.', None, None, None],
             ['Estado de Resultados', None, None, None],
             ['Periodo', 'Ingresos', 'Costo de ventas', 'Utilidad de operación'],
-            ['ene-24', 1810652, 0, 281505],
-            ['feb-24', 1556772, 0, -222243],
+            ['ene-24', 1500000, 0, 300000],
+            ['feb-24', 1250000, 0, -150000],
         ],
         'inglés, encabezado en la fila 1': [
             ['Month', 'Total revenues', 'Cost of sales', 'Operating income'],
-            ['Jan 2024', 1810652, 0, 281505],
-            ['Feb 2024', 1556772, 0, -222243],
+            ['Jan 2024', 1500000, 0, 300000],
+            ['Feb 2024', 1250000, 0, -150000],
         ],
         'transpuesta (conceptos en filas), mixta ES/EN': [
             ['Concepto', 'enero 2024', 'febrero 2024', 'marzo 2024'],
-            ['Ventas netas', 1810652, 1556772, 2137761],
+            ['Ventas netas', 1500000, 1250000, 2000000],
             ['Cost of sales', 0, 0, 0],
-            ['Utilidad de operación', 281505, -222243, 520120],
-            ['Total assets', 591817, 701777, 923937],
+            ['Utilidad de operación', 300000, -150000, 500000],
+            ['Total assets', 600000, 700000, 900000],
         ],
     }
     for nombre, filas in casos.items():

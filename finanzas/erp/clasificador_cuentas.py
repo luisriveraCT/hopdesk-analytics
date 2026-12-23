@@ -20,7 +20,7 @@ y esa raíz ES el cajón. Clasificamos la raíz y los hijos heredan.
 LAS TRES FUENTES DE EVIDENCIA, Y POR QUÉ NINGUNA BASTA SOLA
 ------------------------------------------------------------
   1. `AccountType` del ERP — autoritativo cuando es concluyente, pero en este
-     servidor el 85% de las cuentas dice `at_Other`. Sirve para confirmar,
+     servidor la gran mayoría de las cuentas dice `at_Other`. Sirve para confirmar,
      no para decidir.
   2. El NOMBRE de la raíz, en español o inglés — legible y casi siempre
      correcto... salvo cuando miente (ver abajo).
@@ -28,7 +28,7 @@ LAS TRES FUENTES DE EVIDENCIA, Y POR QUÉ NINGUNA BASTA SOLA
      (1 activo … 6 gasto); vale como desempate, nunca como primera voz.
 
 EL CASO QUE JUSTIFICA TODO ESTE DISEÑO (verificado en el catálogo real el
-2026-09-24): en Networks, **la numeración y el árbol están corridos un cajón**.
+2026-09-24): en el primer cliente, **la numeración y el árbol están corridos un cajón**.
 
     cuentas 81* 82* 83*  (Gastos Financieros, Diferencia Cambiaria,
                           Misceláneos)            cuelgan de la raíz 700 "Financieros"

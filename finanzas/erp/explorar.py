@@ -5,7 +5,7 @@
 ===============================================================================
 POR QUÉ EXISTE
 --------------
-Abrir `https://192.168.14.131:50000/b1s/v1` en el navegador pide usuario y
+Abrir `https://<servidor>:50000/b1s/v1` en el navegador pide usuario y
 contraseña y **nunca deja entrar**, por más correcta que sea la contraseña.
 
 No es un problema de credenciales: el Service Layer de SAP B1 no usa

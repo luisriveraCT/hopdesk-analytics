@@ -600,14 +600,14 @@ def calcular_ttm(filas_derivadas, i):
 # cosmética:
 #
 #   "El DSO se lee mejor cuando es más bajo"  → es un hecho sobre el indicador.
-#   "Nuestro DSO objetivo son 55 días"        → es una decisión de esta empresa.
+#   "Nuestro DSO objetivo son 45 días"        → es una decisión de esta empresa.
 #
 # Lo primero vive aquí porque es igual para todos. Lo segundo vive en la
 # configuración del cliente (`Cliente.metas`), porque el siguiente cliente
 # opera en otro sector, con otro ciclo de cobranza y otro costo de capital, y
 # no debería necesitar que alguien edite código para tener sus propias metas.
 #
-# Antes de esta separación, las metas de Networks —ROE 18%, WACC 11%, DSO 55—
+# Antes de esta separación, las metas del primer cliente (ROE, WACC, DSO)
 # estaban aquí como constantes. Funcionaba porque solo había un cliente.
 # Las familias son el orden de lectura de un análisis financiero: primero
 # cuánto vende y cuánto efectivo deja, luego cuánto gana, sobre cuánto capital, luego cuánto tarda el dinero en dar

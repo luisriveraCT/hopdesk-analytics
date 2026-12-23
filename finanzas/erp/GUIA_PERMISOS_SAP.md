@@ -13,10 +13,10 @@ quedó. Cuando el verificador te diga que todo pasó, avísame y seguimos.
 
 | Dato | Valor |
 |---|---|
-| Usuario de integración | **`LARivera`** |
-| Servidor SAP | `192.168.14.131:50000` (Service Layer) |
+| Usuario de integración | **`<usuario de integración>`** |
+| Servidor SAP | `<servidor>:50000` (Service Layer) |
 | Tipo de acceso requerido | **Solo lectura.** Nada de escritura, en ningún módulo. |
-| Bases de datos | `SBO_CROSSDOCKING`, `SBO_NETWORKSSS`, `SBO_LOGISTICS`, `SBO_REALTORS`, `SBO_TRUCKING` |
+| Bases de datos | `<BASE_EMPRESA_1>`, `<BASE_EMPRESA_2>`, … (una por empresa del grupo) |
 
 > ### ⚠️ Lo más importante de toda la guía
 > **Los permisos en SAP B1 se configuran POR BASE DE DATOS.** Otorgarlos en una
@@ -94,11 +94,11 @@ amplían el análisis pero no impiden arrancar.
 
 1. Entra al **cliente de SAP Business One** con un usuario que sea
    **superusuario** (solo un superusuario puede modificar autorizaciones).
-2. Conéctate a **la primera base de datos** (por ejemplo `SBO_NETWORKSSS`).
+2. Conéctate a **la primera base de datos** (por ejemplo `<BASE_EMPRESA_1>`).
 3. Ve a:
    **Gestión → Inicialización de sistema → Autorizaciones → Autorizaciones generales**
    *(Administration → System Initialization → Authorizations → General Authorizations)*
-4. En la lista de usuarios de la izquierda, selecciona **`LARivera`**.
+4. En la lista de usuarios de la izquierda, selecciona **`<usuario de integración>`**.
 5. En el árbol de la derecha, busca cada permiso de la sección 2 y ponlo en
    **`Sólo lectura`** *(Read Only)*.
 6. **Actualizar / OK.**
@@ -199,7 +199,7 @@ sobre lo que **no** se está pidiendo:
   únicas excepciones son el inicio y cierre de sesión.
 - **Ningún acceso directo a la base de datos.** Todo pasa por el Service Layer,
   que respeta las autorizaciones de SAP.
-- **Ningún usuario nuevo.** Se usa el mismo `LARivera` que ya opera HopDesk.
+- **Ningún usuario nuevo.** Se usa el mismo `<usuario de integración>` que ya opera HopDesk.
 - **Ninguna licencia adicional.** El usuario ya existe y ya se conecta.
 
 ---

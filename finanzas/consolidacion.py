@@ -29,29 +29,30 @@ quedando incompleta sin avisar. Por eso las cuentas se DETECTAN en cada corrida.
 CÓMO SE DETECTAN, EN DOS PASOS
 ------------------------------
 **1. Por el nombre, puntuando cada palabra según lo que distingue.**
-Las cuentas llevan el nombre de la contraparte: "11510004 Networks Trucking
-Sevices". El reto es que las seis empresas se llaman "Networks algo", así que esa
-palabra no identifica a nadie. Cada palabra recibe un peso inverso a cuántas
-empresas la comparten —NETWORKS pesa 0.2, SERVICES 0.5, TRUCKING 1.0— y gana la
+Las cuentas llevan el nombre de la contraparte: "12340007 Aurora Transport
+Sevices". El reto es que casi todas las empresas se llaman "Aurora algo", así que
+esa palabra no identifica a nadie. Cada palabra recibe un peso inverso a cuántas
+empresas la comparten —AURORA pesa 0.2, SERVICES 0.5, TRANSPORT 1.0— y gana la
 empresa con más peso acumulado, siempre que le saque margen a la segunda. Todo
 se calcula de los nombres configurados: una empresa nueva, o un cliente
 distinto, no requiere editar nada.
 
-Dos trampas reales que este esquema resuelve, y que costó encontrar:
+Dos trampas que este esquema resuelve, y que costó encontrar (los nombres de
+este archivo son inventados; los casos reales tenían la misma forma):
 
-  · **Erratas del maestro.** El catálogo trae "Networks Trucking **Sevices**",
-    sin la R. Se acepta porque TRUCKING —la palabra que pesa— está bien escrita,
+  · **Erratas del maestro.** El catálogo trae "Aurora Transport **Sevices**",
+    sin la R. Se acepta porque TRANSPORT —la palabra que pesa— está bien escrita,
     y la palabra sobrante se parece lo suficiente a SERVICES.
 
-  · **Terceros de nombre parecido.** "Networks **Outsourcing** Services" NO es
-    del grupo, pero comparte NETWORKS y SERVICES con Networks Trucking Services
+  · **Terceros de nombre parecido.** "Aurora **Consulting** Services" NO es
+    del grupo, pero comparte AURORA y SERVICES con Aurora Transport Services
     y por poco entra a la eliminación con su saldo. Se rechaza porque
-    OUTSOURCING no se parece a ninguna palabra de esa empresa: **una palabra
+    CONSULTING no se parece a ninguna palabra de esa empresa: **una palabra
     sobrante que no es una errata delata a otra entidad.**
 
 **2. Por reciprocidad — y esta es la parte que hace el método confiable.**
-Si NCS tiene una cuenta por cobrar a NTS, NTS tiene que tener una por pagar a
-NCS por el mismo importe y signo contrario. El algoritmo busca ese espejo:
+Si ADS tiene una cuenta por cobrar a ATS, ATS tiene que tener una por pagar a
+ADS por el mismo importe y signo contrario. El algoritmo busca ese espejo:
 
   · **Espeja y los saldos se compensan** → intercompañía confirmada.
   · **Espeja pero los saldos NO cuadran** → sí es intercompañía, y además hay
@@ -99,15 +100,15 @@ RUIDO = {'SA', 'S', 'A', 'DE', 'CV', 'C', 'V', 'SC', 'SAPI', 'SAB', 'Y', 'DEL',
 def vocabulario(nombres_por_empresa):
     """Las palabras significativas del nombre de cada empresa, con su peso.
 
-    Una palabra pesa más cuanto menos empresas la comparten: "NETWORKS" la
-    tienen las cinco y no distingue a nadie; "CROSSDOCKING" la tiene una sola y
+    Una palabra pesa más cuanto menos empresas la comparten: "AURORA" la
+    tienen las cinco y no distingue a nadie; "DEPOT" la tiene una sola y
     la identifica. El peso se calcula, no se escribe, así que una empresa nueva
     —o un cliente distinto— no requiere tocar nada.
 
     LA PRIMERA VERSIÓN DE ESTO ESTABA MAL, y vale la pena que quede dicho:
     exigía que cada empresa tuviera una palabra ÚNICA. Funcionaba para cuatro,
-    pero "Networks & Logistics" y "Paragon Logistics" comparten LOGISTICS, así
-    que Networks & Logistics se quedó sin término propio y sus cuentas en los
+    pero "Aurora & Freight" y "Meridian Freight" comparten FREIGHT, así
+    que Aurora & Freight se quedó sin término propio y sus cuentas en los
     libros ajenos dejaron de reconocerse. El síntoma era sutil: los pares con
     esa empresa aparecían espejando contra cero, como si la contraparte no
     hubiera registrado su lado. Un dato faltante que parecía un hallazgo.
@@ -123,8 +124,8 @@ def vocabulario(nombres_por_empresa):
 
 
 # Cuánto debe ganarle la mejor empresa a la segunda para aceptar la asignación.
-# Sin margen, "Networks & Logistics" y "Paragon Logistics" se disputarían las
-# cuentas que solo digan "Logistics", y asignarla al azar es peor que no
+# Sin margen, "Aurora & Freight" y "Meridian Freight" se disputarían las
+# cuentas que solo digan "Freight", y asignarla al azar es peor que no
 # asignarla: mete el saldo de un tercero en la eliminación.
 MARGEN_MINIMO = 1.25
 
@@ -136,8 +137,8 @@ def identificar_contraparte(nombre_cuenta, vocab, empresa_propia):
     le saque un margen a la siguiente. Devuelve (iniciales, puntaje) o
     (None, 0).
 
-    Tolera las erratas del maestro: "Networks Trucking Sevices" (sin la R) gana
-    igual, porque TRUCKING —la palabra que pesa— está bien escrita.
+    Tolera las erratas del maestro: "Aurora Transport Sevices" (sin la R) gana
+    igual, porque TRANSPORT —la palabra que pesa— está bien escrita.
     """
     import difflib
     palabras = set(norm(nombre_cuenta).split()) - RUIDO
@@ -152,16 +153,16 @@ def identificar_contraparte(nombre_cuenta, vocab, empresa_propia):
         p = sum(w for t, w in pesos.items() if t in palabras)
         if p <= 0:
             continue
-        # UNA PALABRA SOBRANTE DELATA A OTRA ENTIDAD. Sin esto, "Networks
-        # Outsourcing Services" se asignaba a Networks Trucking Services:
-        # comparten NETWORKS y SERVICES, y con eso ganaba. Pero Outsourcing es
+        # UNA PALABRA SOBRANTE DELATA A OTRA ENTIDAD. Sin esto, "Aurora
+        # Consulting Services" se asignaba a Aurora Transport Services:
+        # comparten AURORA y SERVICES, y con eso ganaba. Pero Consulting es
         # una empresa distinta y NO está en el grupo configurado — su saldo
         # habría entrado a la eliminación como si fuera intercompañía.
         #
         # La excepción son las erratas del maestro, que existen: el catálogo
-        # trae "Networks Trucking Sevices" (sin la R). Por eso una palabra
+        # trae "Aurora Transport Sevices" (sin la R). Por eso una palabra
         # sobrante solo descalifica si NO se parece a ninguna de la empresa;
-        # SEVICES se parece a SERVICES, OUTSOURCING no se parece a nada de NTS.
+        # SEVICES se parece a SERVICES, CONSULTING no se parece a nada de ATS.
         sobrantes = [w for w in palabras if w not in pesos]
         ajenas = [w for w in sobrantes
                   if not difflib.get_close_matches(w, list(pesos), n=1, cutoff=0.82)]
@@ -177,7 +178,7 @@ def identificar_contraparte(nombre_cuenta, vocab, empresa_propia):
         segundo = puntajes[1][0]
         if segundo > 0 and mejor < segundo * MARGEN_MINIMO:
             return None, mejor          # empate: no se adivina
-    # Un traslape de una sola palabra común (peso bajo) no basta: "Networks"
+    # Un traslape de una sola palabra común (peso bajo) no basta: "Aurora"
     # a secas lo comparten todas.
     return (ini, mejor) if mejor >= 0.5 else (None, mejor)
 
@@ -306,23 +307,27 @@ def imprimir(r):
 
 # ---------------------------------------------------------------------------
 def _pruebas():
-    """Casos que costaron encontrar. Correr con: python consolidacion.py --probar"""
+    """Casos que costaron encontrar. Correr con: python consolidacion.py --probar
+
+    Los nombres son inventados; cada caso conserva la forma del real que lo
+    motivó (una palabra común a casi todas, una compartida por dos, la errata
+    y el tercero de nombre parecido)."""
     vocab = vocabulario({
-        'NCS': 'Networks Crossdocking Services, S.A. de C.V.',
-        'NG': 'Networks Group LCT, S.C.', 'NL': 'Networks & Logistics, S.A. de C.V.',
-        'NRS': 'Networks Realtors, S.A. de C.V.',
-        'NTS': 'Networks Trucking Services, S.A. de C.V.',
-        'PL': 'Paragon Logistics, S.A. de C.V.'})
+        'ADS': 'Aurora Depot Services, S.A. de C.V.',
+        'AG': 'Aurora Group QRZ, S.C.', 'AF': 'Aurora & Freight, S.A. de C.V.',
+        'AP': 'Aurora Properties, S.A. de C.V.',
+        'ATS': 'Aurora Transport Services, S.A. de C.V.',
+        'MF': 'Meridian Freight, S.A. de C.V.'})
     casos = [
         # (nombre de la cuenta, libro donde vive, contraparte esperada)
-        ('Networks Trucking Sevices, S.A. de C.V.', 'NCS', 'NTS'),   # errata real del maestro
-        ('Networks Outsourcing Services, S.A. de C', 'NCS', None),   # tercero, NO es del grupo
-        ('Networks & Logistics, S.A. de C.V.', 'NCS', 'NL'),         # comparte LOGISTICS con Paragon
-        ('Paragon Logistics, S.A. de C.V.', 'NCS', 'PL'),
-        ('Networks Crossdocking Services', 'NG', 'NCS'),
-        ('Networks Group LCT', 'NL', 'NG'),
-        ('Clientes Nacionales', 'NCS', None),                        # cuenta común
-        ('Logistics', 'NCS', None),                                  # empate NL/PL: no se adivina
+        ('Aurora Transport Sevices, S.A. de C.V.', 'ADS', 'ATS'),    # errata del maestro
+        ('Aurora Consulting Services, S.A. de C', 'ADS', None),      # tercero, NO es del grupo
+        ('Aurora & Freight, S.A. de C.V.', 'ADS', 'AF'),             # comparte FREIGHT con Meridian
+        ('Meridian Freight, S.A. de C.V.', 'ADS', 'MF'),
+        ('Aurora Depot Services', 'AG', 'ADS'),
+        ('Aurora Group QRZ', 'AF', 'AG'),
+        ('Clientes Nacionales', 'ADS', None),                        # cuenta común
+        ('Freight', 'ADS', None),                                    # empate AF/MF: no se adivina
     ]
     fallos = []
     for nombre, libro, esperado in casos:
@@ -383,7 +388,7 @@ def eliminaciones(anio, mes):
 
         Un saldo positivo es un derecho (activo); uno negativo, una obligación
         (pasivo). Se decide con el neto de esa relación concreta, no con el
-        acumulado de la empresa: NCS puede ser acreedora de NL y deudora de NTS
+        acumulado de la empresa: ADS puede ser acreedora de AF y deudora de ATS
         el mismo día, y sumar las dos antes de decidir pierde esa distinción —
         que es justo lo que descuadraba el consolidado.
         """
@@ -528,7 +533,8 @@ def consolidar(anio, mes, empresas=None):
     # En el periodo de APERTURA no hay estado de resultados que consolidar (ver
     # estado_resultados): restarle la facturación interna de ese mes dejaba al
     # grupo con ingresos negativos. Solo vale su balance.
-    # Basta una: las que todavía no existían en esa fecha (NG nació en 2021) no
+    # Basta una: las que todavía no existían en esa fecha (una empresa creada
+    # después de la apertura) no
     # traen renglón de apertura, y con "todas" el periodo nunca se reconocía.
     apertura = any(p['resultados'].get('es_apertura') for p in por_empresa.values())
     elim_ing, elim_compras = ic['ingresos'], ic['gastos']
@@ -591,8 +597,8 @@ def _interco_resultados(cliente, anio, mes, inis):
     además crece con el volumen y parecería una tendencia.
 
     Los dos lados deberían coincidir: lo que una empresa del grupo facturó a
-    otra es lo que esa otra le compró. Se midió la reciprocidad en 0.1%, así
-    que eliminar cada lado por su cuenta deja la utilidad prácticamente igual.
+    otra es lo que esa otra le compró. La reciprocidad medida es casi exacta,
+    así que eliminar cada lado por su cuenta deja la utilidad prácticamente igual.
     """
     from cuadre_intercompania import contraparte_ic
     mapa = cliente.mapa_interco()

@@ -37,7 +37,7 @@ la constante `COMO_AGREGAR_UN_ERP` al final de `registro_conectores.py`.
 
 ## 2. Restricción de red — esto es arquitectura, no un detalle
 
-El SAP de Networks vive en `192.168.14.131:50000`, una IP privada. Solo se
+El SAP de Networks vive en `<servidor>:50000`, una IP privada. Solo se
 alcanza desde la red de la oficina o por VPN.
 
 Por lo tanto **la app publicada en Connect Cloud nunca va a poder consultar
@@ -75,8 +75,8 @@ solicitó entonces nunca se aplicó.
 
 > Al usuario de integración del Service Layer (el mismo que ya usa HopDesk) le
 > falta autorización de **solo lectura** sobre el módulo de Finanzas, en las
-> cinco bases (SBO_CROSSDOCKING, SBO_NETWORKSSS, SBO_LOGISTICS, SBO_REALTORS,
-> SBO_TRUCKING).
+> bases de todas las empresas del grupo (`<BASE_EMPRESA_1>`, `<BASE_EMPRESA_2>`,
+> …).
 >
 > En SAP B1: **Administración → Inicialización de sistema → Autorizaciones →
 > Autorizaciones generales**, sobre ese usuario, dar *Solo lectura* en:

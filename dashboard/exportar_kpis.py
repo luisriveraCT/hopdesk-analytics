@@ -116,10 +116,11 @@ CAMPOS_DERIVADOS = (
 )
 
 # Campos que son TASAS y no importes. Van con seis decimales porque dos los
-# destruyen: una tasa libre de riesgo de 0.095 redondeada a dos decimales queda
-# en 0.10 —un punto entero de más— y el WACC construido sobre ella deja de
+# destruyen: una tasa libre de riesgo de 0.085 redondeada a dos decimales queda
+# en 0.09 —medio punto de más— y el WACC construido sobre ella deja de
 # reproducir el spread contra el ROIC que se muestra a su lado. El error se ve
-# chiquito en pantalla (16.00% contra 16.01%) y mueve el EVA en millones.
+# chiquito en pantalla (el segundo decimal del porcentaje) y mueve el EVA en
+# millones.
 CAMPOS_TASA = frozenset({'tasa_efectiva', 'ke', 'wacc', 'tasa_usada_nopat'})
 
 # Nota: qué razones se publican YA NO se enumera aquí. Lo decide
