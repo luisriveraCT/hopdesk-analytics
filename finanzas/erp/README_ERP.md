@@ -113,11 +113,11 @@ hasta sus asientos.
 ## 5. Dos detalles que van a morder si no se anotan
 
 **a) Las iniciales no coinciden entre sistemas.** HopDesk/SAP usa `NRS` para
-Networks Realtors; la base de facturación usa `NR`. El mapeo está en
+la inmobiliaria del grupo; la base de facturación usa `NR`. El mapeo está en
 `sap_b1.INICIALES_SAP_A_FACTURACION` — hay que cruzarlas por ahí, no por
 coincidencia de texto.
 
-**b) Paragon Logistics (PL) no tiene SAP configurado.** Aparece en la
+**b) PL no tiene SAP configurado.** Aparece en la
 facturación desde 2026 pero no hay variables `SAP_PL_*`. Si ya opera en SAP,
 hay que agregarlas; si todavía no, sus estados financieros tendrán que llegar
 por otra vía.

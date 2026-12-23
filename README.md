@@ -487,7 +487,7 @@ Quedan en la historia de git por si alguna vez hacen falta.
 
 - **Altas de activo fijo**: el flujo libre usa la inversión neta de bajas del
   estado de flujo; con las altas se separarían compras y ventas de activo.
-- **Paragon Logistics**: no está dada de alta en el ERP, así que queda fuera de
+- **PL**: no está dada de alta en el ERP, así que queda fuera de
   todo el análisis.
 - **Presupuesto**: falta el permiso `BudgetScenarios` en el ERP.
 - **Unificar la identidad con HopDesk**: ver `finanzas/PLAN_UNIFICACION.md`.

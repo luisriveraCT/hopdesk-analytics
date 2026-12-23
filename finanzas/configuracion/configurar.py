@@ -555,7 +555,7 @@ def detectar_interco(cliente: Cliente, almacen) -> None:
     # cinco y en cada una nombra a alguien distinto. Se califican con el libro
     # de origen ("NCS:C1004"); sin eso, cruzar códigos entre libros mezcla
     # terceros sin relación — la primera versión de esta función proponía como
-    # "RFC alterno de Paragon" el RFC de un proveedor cualquiera que compartía
+    # "RFC alterno de PL" el RFC de un proveedor cualquiera que compartía
     # número de código en otra empresa.
     def libro_de(nombre_archivo):
         return nombre_archivo.split('_')[1]

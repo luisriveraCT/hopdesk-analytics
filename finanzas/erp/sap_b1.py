@@ -38,8 +38,8 @@ except ImportError:
 
 RENVIRON_HOPDESK = r'C:\Users\luisr\Antiguedad_App\.Renviron'
 
-# Empresas del grupo. Ojo con las iniciales: HopDesk usa NRS para Networks
-# Realtors, mientras que la base de facturación usa NR. Se mapea aquí para que
+# Empresas del grupo. Ojo con las iniciales: HopDesk usa NRS para la
+# inmobiliaria del grupo, mientras que la base de facturación usa NR. Se mapea aquí para que
 # los dos mundos se puedan cruzar sin que nadie tenga que acordarse.
 # =============================================================================
 # QUÉ EMPRESAS HAY: SALE DE LA CONFIGURACIÓN, NO DE AQUÍ

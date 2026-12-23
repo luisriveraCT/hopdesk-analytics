@@ -103,7 +103,7 @@ class Empresa:
     rfc: str = ''
     # Referencia a la conexión ERP que atiende a esta empresa. Vacío = la
     # empresa existe en el sistema pero todavía no está conectada a ningún ERP,
-    # que es exactamente el estado de Paragon Logistics hoy.
+    # que es exactamente el estado de PL hoy.
     conexion_id: str = ''
     # Identificador de la empresa DENTRO del ERP (en SAP B1 es la CompanyDB; en
     # otro ERP será otra cosa). Se guarda como texto libre a propósito: el
