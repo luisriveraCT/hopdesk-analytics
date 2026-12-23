@@ -36,6 +36,11 @@ finanzas/datos_config/
 # del patron de arriba y git volvia a verla, con los secretos y la bitacora
 # dentro: exactamente lo que verificar_repositorio.py existe para evitar.
 finanzas/*datos_config*/
+# La semilla del cliente (nombre, servidor del ERP, empresas con RFC, supuestos
+# y metas) vive fuera del repositorio, en ~/.analitica/semilla_cliente.json.
+# Por si alguien la copia aquí: nunca se versiona. La forma, con datos
+# inventados, está en finanzas/configuracion/semilla_ejemplo.json.
+semilla_cliente.json
 
 
 # --- El tablero construido y sus datos -------------------------------------

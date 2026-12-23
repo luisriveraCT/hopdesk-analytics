@@ -1353,8 +1353,9 @@ def _principal(argv=None) -> int:
                     help='con --reglas-semilla: contrapartes de financiamiento del '
                          'cliente (archivo fuera del repositorio)')
     ap.add_argument('--reglas-semilla', action='store_true',
-                    help='usar la semilla de configurar.py en vez de la configuración '
-                         '(no lee ni escribe el almacén)')
+                    help='usar las reglas semilla de configurar.py en vez de las de la '
+                         'configuración (no escribe el almacén; las empresas sí se '
+                         'leen de él)')
     a = ap.parse_args(argv)
 
     if a.probar:
@@ -1398,7 +1399,14 @@ def _principal(argv=None) -> int:
         return 2
     reglas = validar_reglas(list(crudas)) + reglas_de_financiadores(financiadores)
     version = version_reglas(reglas)
-    mapa = {e['rfc'].upper(): e['iniciales'] for e in cf.SEMILLA_EMPRESAS if e.get('rfc')}
+    # Las empresas, de la configuración del almacén (o de la semilla local si
+    # el almacén aún no tiene cliente). Sin ninguna, se detiene con su aviso.
+    try:
+        empresas = cf.empresas_configuradas()
+    except cf.ErrorConfiguracion as e:
+        print(f'No se pueden leer las empresas del cliente: {e}')
+        return 2
+    mapa = {e['rfc'].upper(): e['iniciales'] for e in empresas if e.get('rfc')}
 
     def en_rango(d):
         p = f'{d["anio"]:04d}-{d["mes"]:02d}'
@@ -1406,7 +1414,7 @@ def _principal(argv=None) -> int:
 
     por_empresa, todas, ventas, compras, conciliacion = {}, [], {}, {}, {}
     ultimo = ''
-    for e in cf.SEMILLA_EMPRESAS:
+    for e in empresas:
         ini = e['iniciales']
         rc = os.path.join(a.datos, f'cuentas_{ini}.json')
         if not os.path.exists(rc):

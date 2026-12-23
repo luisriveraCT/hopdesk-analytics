@@ -58,41 +58,87 @@ from secretos import AlmacenSecretos, SecretoNoDisponible       # noqa: E402
 # ---------------------------------------------------------------------------
 # Datos semilla del primer cliente
 # ---------------------------------------------------------------------------
-# Verificados contra el ERP y contra las facturas reales el 2026-09-25. Están
-# aquí SOLO como datos de arranque, no como configuración del programa: el
-# segundo cliente no toca este archivo, se da de alta con --agregar-empresa.
+# La identidad del cliente (nombre, servidor del ERP, empresas con su RFC) y su
+# política de arranque (supuestos del costo de capital y metas) son DATOS DEL
+# CLIENTE, y este repositorio es público. No viven aquí: viven en un archivo
+# local FUERA del repositorio, `~/.analitica/semilla_cliente.json` (o donde
+# diga la variable ANALITICA_SEMILLA), como ya vivían los financiadores.
+# `semilla_ejemplo.json`, versionado, trae la forma con datos inventados.
 #
-# Nota sobre los RFC: salieron de las facturas intercompañía del propio ERP. De
-# paso aparecieron dos erratas en el maestro de socios de negocio de SAP, que
-# conviene corregir allá y que NO se replican aquí:
-#     NRE08091519A  convive con  NRE080915I9A   (un 1 donde va una I)
-#     NCS040697CU8  convive con  NCS040623CU8
-# Se usa en cada caso el RFC mayoritario, que es el correcto.
-SEMILLA_NOMBRE = 'Networks'
-SEMILLA_SERVIDOR = 'https://192.168.14.131:50000/b1s/v1'
+# La semilla solo se lee para SEMBRAR: el alta del primer cliente (--semilla) y
+# completar supuestos o metas nuevos (--sembrar-politica). Una vez sembrado,
+# todo lo demás —incluidas las empresas que usa el Detective— sale de la
+# configuración del almacén (empresas_configuradas()), no de este archivo.
 SEMILLA_CONECTOR = 'sap_b1_service_layer'
 SEMILLA_VERSION = 'SAP Business One 10.0 — Service Layer v1'
+VAR_SEMILLA = 'ANALITICA_SEMILLA'
+ARCHIVO_SEMILLA = os.path.join(os.path.expanduser('~'), '.analitica', 'semilla_cliente.json')
+ARCHIVO_SEMILLA_EJEMPLO = os.path.join(AQUI, 'semilla_ejemplo.json')
 
-SEMILLA_EMPRESAS = [
-    dict(iniciales='NCS', nombre='Networks Crossdocking Services, S.A. de C.V.',
-         rfc='NCS040623CU8', id_en_erp='SBO_CROSSDOCKING'),
-    dict(iniciales='NG',  nombre='Networks Group LCT, S.C.',
-         rfc='NGL210728KD3', id_en_erp='SBO_NETWORKSSS'),
-    dict(iniciales='NL',  nombre='Networks & Logistics, S.A. de C.V.',
-         rfc='N&L0004045Y8', id_en_erp='SBO_LOGISTICS'),
-    dict(iniciales='NRS', nombre='Networks Realtors, S.A. de C.V.',
-         rfc='NRE080915I9A', id_en_erp='SBO_REALTORS'),
-    dict(iniciales='NTS', nombre='Networks Trucking Services, S.A. de C.V.',
-         rfc='NTS061025613', id_en_erp='SBO_TRUCKING'),
-    # Paragon existe como socio de negocio en el ERP (aparece con RFC en
-    # facturas) pero NO tiene base de datos propia: no se puede extraer de ella
-    # todavía. Se da de alta sin conexión, a propósito, para que aparezca en el
-    # listado como pendiente en vez de desaparecer y olvidarse.
-    dict(iniciales='PL',  nombre='Paragon Logistics, S.A. de C.V.',
-         rfc='PLO2509182U5', id_en_erp='',
-         notas='Pendiente de alta en el ERP. Mientras no tenga base de datos '
-               'propia no se le puede extraer.'),
-]
+
+class SemillaNoDisponible(ErrorConfiguracion):
+    """No hay semilla local y hacía falta. Nunca se sigue con una lista vacía."""
+
+
+def ruta_semilla() -> str:
+    return os.environ.get(VAR_SEMILLA, '').strip() or ARCHIVO_SEMILLA
+
+
+def cargar_semilla(ruta: str = None) -> dict:
+    """La semilla local: {nombre, servidor, empresas, supuestos, metas}.
+
+    Falta o está incompleta → SemillaNoDisponible con lo que hay que hacer.
+    Un archivo que existe pero no se puede leer tampoco se ignora."""
+    ruta = ruta or ruta_semilla()
+    if not os.path.exists(ruta):
+        raise SemillaNoDisponible(
+            f'No hay semilla del cliente en {ruta}. Es un archivo local, fuera del '
+            f'repositorio (los datos del cliente no van al repositorio público): '
+            f'cópialo de quien ya lo tenga, o créalo con la forma de '
+            f'{os.path.basename(ARCHIVO_SEMILLA_EJEMPLO)}. Otra ruta: variable '
+            f'{VAR_SEMILLA}.')
+    try:
+        with open(ruta, encoding='utf-8') as f:
+            s = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SemillaNoDisponible(f'{ruta} existe pero no se pudo leer: {e}') from e
+    faltan = [k for k in ('nombre', 'servidor', 'empresas', 'supuestos', 'metas')
+              if not s.get(k)]
+    if faltan:
+        raise SemillaNoDisponible(f'{ruta} no trae: {", ".join(faltan)}')
+    for e in s['empresas']:
+        if not e.get('iniciales') or not e.get('nombre'):
+            raise SemillaNoDisponible(f'{ruta}: cada empresa necesita iniciales y nombre')
+    return s
+
+
+def empresas_configuradas(almacen=None) -> list:
+    """Las empresas del cliente, como dicts {iniciales, nombre, rfc, id_en_erp}.
+
+    Primero de la configuración del almacén (S3, o el disco si así está la
+    instalación). Si el almacén todavía no tiene cliente, de la semilla local.
+    Si no hay ninguna de las dos, SemillaNoDisponible: nunca una lista vacía en
+    silencio, que dejaría al Detective sin empresas y sin aviso."""
+    almacen = almacen or _almacen()
+    clientes = repo.listar_clientes(almacen)
+    if len(clientes) > 1:
+        raise ErrorConfiguracion(
+            f'El almacén tiene {len(clientes)} clientes y esto no sabe cuál usar.')
+    if clientes:
+        cliente = repo.cargar_cliente(almacen, clientes[0]['id'])
+        if cliente is None or not cliente.empresas:
+            raise ErrorConfiguracion(
+                f'El índice nombra al cliente {clientes[0]["id"]}, pero su '
+                f'configuración no se pudo leer o no tiene empresas '
+                f'({repo.descripcion_almacen()}).')
+        return [{'iniciales': e.iniciales, 'nombre': e.nombre, 'rfc': e.rfc or '',
+                 'id_en_erp': e.id_en_erp or ''} for e in cliente.empresas]
+    try:
+        return [dict(e) for e in cargar_semilla()['empresas']]
+    except SemillaNoDisponible as e:
+        raise SemillaNoDisponible(
+            f'El almacén ({repo.descripcion_almacen()}) no tiene ningún cliente '
+            f'configurado, y tampoco hay semilla local. {e}') from e
 
 # Política financiera de arranque: los supuestos del costo de capital y las
 # metas del semáforo. Son los valores con los que arrancó la Gerencia de
@@ -102,13 +148,7 @@ SEMILLA_EMPRESAS = [
 # Están aquí y no en el código porque son de ESTE cliente. Otro grupo, en otro
 # sector, tiene otro ciclo de cobranza y otro costo de capital; debe poder
 # cambiarlos desde la configuración sin que nadie edite un archivo .py.
-SEMILLA_SUPUESTOS = {
-    'rf': 0.095,       # tasa libre de riesgo
-    'beta': 1.10,      # beta apalancada
-    'erp': 0.065,      # prima de riesgo de mercado
-    'kd': 0.115,       # costo de la deuda antes de impuestos
-    'tasa_impositiva': 0.30,
-}
+# Los valores viven en la semilla local (cargar_semilla()['supuestos']).
 
 # De dónde sale cada supuesto. Se guarda para que quien lea un WACC sepa qué
 # parte viene de un mercado observable y qué parte es un juicio: en una empresa
@@ -247,24 +287,7 @@ SEMILLA_CONTRAPARTES_FINANCIAMIENTO = []
 # se presenta el estado: viven en `detective_costos._renglones` y
 # `resumen_grupo`, y están explicadas en finanzas/CRITERIOS_DETECTIVE.md.
 
-SEMILLA_METAS = {
-    'roe': 0.18,
-    'roic': 0.13,
-    'wacc': 0.11,
-    'spread_roic_wacc': 0.0,
-    'margen_fcf': 0.03,
-    'deuda_neta_ebitda': 3.0,
-    'dso': 55,
-    'dpo': 40,
-    'ccc': 30,
-    'ctn_sobre_ventas': 0.18,
-    'deuda_entre_patrimonio': 1.5,
-    'tasa_efectiva': 0.30,
-    'costo_deuda_efectivo': 0.11,
-    'margen_ebitda': 0.19,
-    'margen_ebit': 0.13,
-    'rotacion_activos': 1.2,
-}
+# Las metas de arranque también: cargar_semilla()['metas'].
 
 # Cómo se llamaban las variables del sistema anterior, para poder importarlas.
 _RENVIRON_HOPDESK = r'C:\Users\luisr\Antiguedad_App\.Renviron'
@@ -285,25 +308,26 @@ def sembrar(almacen) -> Cliente:
               '--agregar-empresa o --mostrar.')
         return repo.cargar_cliente(almacen, existentes[0]['id'])
 
+    s = cargar_semilla()          # SemillaNoDisponible si no hay: nada se crea
     conexion = ConexionERP(
         nombre='SAP Business One — producción',
         conector=SEMILLA_CONECTOR,
         version=SEMILLA_VERSION,
-        parametros={'url': SEMILLA_SERVIDOR, 'ssl_verify': False,
+        parametros={'url': s['servidor'], 'ssl_verify': False,
                     'requiere_vpn': True},
     )
     empresas = []
-    for e in SEMILLA_EMPRESAS:
+    for e in s['empresas']:
         datos = dict(e)
         # Solo se conecta lo que tiene base de datos en el ERP.
         datos['conexion_id'] = conexion.id if datos.get('id_en_erp') else ''
         empresas.append(Empresa(**datos))
 
-    cliente = Cliente(nombre=SEMILLA_NOMBRE, empresas=empresas,
+    cliente = Cliente(nombre=s['nombre'], empresas=empresas,
                       conexiones=[conexion], retencion=Retencion(),
                       politica=PoliticaFinanciera(
-                          supuestos=dict(SEMILLA_SUPUESTOS),
-                          metas=dict(SEMILLA_METAS),
+                          supuestos=dict(s['supuestos']),
+                          metas=dict(s['metas']),
                           fuentes=dict(SEMILLA_FUENTES),
                           convenciones=dict(SEMILLA_CONVENCIONES)))
     repo.guardar_cliente(almacen, cliente)
@@ -608,16 +632,24 @@ def sembrar_politica(cliente: Cliente, almacen) -> None:
     de migración que pisa decisiones del usuario es peor que no tenerlo.
     """
     pol = cliente.politica
-    nuevos = [k for k in SEMILLA_SUPUESTOS if k not in pol.supuestos]
+    # Supuestos y metas salen de la semilla local; las convenciones, del código.
+    # Sin semilla se completan solo las convenciones, y se dice.
+    try:
+        s = cargar_semilla()
+        semilla_sup, semilla_metas = s['supuestos'], s['metas']
+    except SemillaNoDisponible as e:
+        print(f'Sin semilla local: los supuestos y las metas no se revisan. {e}')
+        semilla_sup, semilla_metas = {}, {}
+    nuevos = [k for k in semilla_sup if k not in pol.supuestos]
     # Con metas por empresa ya fijadas, la semilla no toca metas: cada entidad
     # tiene las suyas, y escribir en la forma común anterior no lo leería nadie.
     metas_nuevas = ([] if pol.metas_por_entidad
-                    else [k for k in SEMILLA_METAS if k not in pol.metas])
+                    else [k for k in semilla_metas if k not in pol.metas])
     for k in nuevos:
-        pol.supuestos[k] = SEMILLA_SUPUESTOS[k]
+        pol.supuestos[k] = semilla_sup[k]
         pol.fuentes.setdefault(k, SEMILLA_FUENTES.get(k, ''))
     for k in metas_nuevas:
-        pol.metas[k] = SEMILLA_METAS[k]
+        pol.metas[k] = semilla_metas[k]
     conv_nuevas = [k for k in SEMILLA_CONVENCIONES if k not in pol.convenciones]
     for k in conv_nuevas:
         pol.convenciones[k] = SEMILLA_CONVENCIONES[k]

@@ -1,0 +1,42 @@
+{
+  "_comentario": [
+    "FORMA de la semilla del cliente, con datos INVENTADOS. La de verdad vive",
+    "fuera del repositorio: ~/.analitica/semilla_cliente.json, o la ruta de la",
+    "variable ANALITICA_SEMILLA. Solo se lee para sembrar (--semilla) y para",
+    "completar supuestos o metas nuevos (--sembrar-politica); lo demás sale de",
+    "la configuración del almacén."
+  ],
+  "nombre": "Grupo Demo",
+  "servidor": "https://erp.ejemplo.invalid:50000/b1s/v1",
+  "empresas": [
+    {"iniciales": "DA", "nombre": "Demo Alfa, S.A. de C.V.", "rfc": "DAL000101AA1", "id_en_erp": "SBO_DEMO_ALFA"},
+    {"iniciales": "DB", "nombre": "Demo Beta, S.A. de C.V.", "rfc": "DBE000101BB2", "id_en_erp": "SBO_DEMO_BETA"},
+    {"iniciales": "DC", "nombre": "Demo Gama, S.A. de C.V.", "rfc": "DGA000101CC3", "id_en_erp": "",
+     "notas": "Empresa sin base en el ERP: se da de alta sin conexión, para que aparezca como pendiente."}
+  ],
+  "supuestos": {
+    "rf": 0.08,
+    "beta": 1.0,
+    "erp": 0.06,
+    "kd": 0.10,
+    "tasa_impositiva": 0.30
+  },
+  "metas": {
+    "roe": 0.15,
+    "roic": 0.12,
+    "wacc": 0.10,
+    "spread_roic_wacc": 0.0,
+    "margen_fcf": 0.05,
+    "deuda_neta_ebitda": 2.5,
+    "dso": 45,
+    "dpo": 45,
+    "ccc": 30,
+    "ctn_sobre_ventas": 0.15,
+    "deuda_entre_patrimonio": 1.0,
+    "tasa_efectiva": 0.30,
+    "costo_deuda_efectivo": 0.10,
+    "margen_ebitda": 0.15,
+    "margen_ebit": 0.10,
+    "rotacion_activos": 1.0
+  }
+}
