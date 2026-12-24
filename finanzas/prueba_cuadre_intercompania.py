@@ -261,7 +261,7 @@ def prueba_saldos_en_el_paso_9():
         return {'a': a, 'b': b, 'saldo_a': sa, 'saldo_b': sb, 'diferencia': sa + sb}
     # dentro de 0.5 % aunque la diferencia (30 mil) pase del piso de mil
     r = {'confirmadas': [fila('AA', 'BB', 10_000_000.0, -9_970_000.0)],
-         'a_revisar': [fila('AA', 'CC', -2_967_487.24, 3_619_816.83),       # 18 %
+         'a_revisar': [fila('AA', 'CC', -2_500_000.0, 3_050_000.0),         # 18 %
                        fila('BB', 'CC', 900.0, 0.0),                        # bajo el piso
                        fila('BB', 'DD', 100_000_000.0, -100_600_000.0)]}    # 0.6 %
 
@@ -277,7 +277,7 @@ def prueba_saldos_en_el_paso_9():
         assert {(x['entidad'], x['referencia'], x['estado']) for x in lista} == {
             ('AA↔CC', '2030-11', 'NUEVA'), ('BB↔DD', '2030-11', 'NUEVA')}
         exc = [{'id': 's1', 'comprobacion': 'saldos_intercompania', 'pareja': 'AA↔CC',
-                'observado': {'diferencia': 652_329.59}, 'alta': '2030-12-01',
+                'observado': {'diferencia': 550_000.0}, 'alta': '2030-12-01',
                 'motivo': 'préstamo'}]
         fallos, conocidas, lista = correr(exc)
         assert len(fallos) == 1 and 'BB↔DD' in fallos[0] and len(conocidas) == 1

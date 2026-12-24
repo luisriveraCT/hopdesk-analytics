@@ -464,7 +464,7 @@ def diagnostico(iniciales: str = 'NG') -> Dict:
 # ---------------------------------------------------------------------------
 # SAP B1 no guarda "Activo/Pasivo/Capital" como tal: guarda AccountType
 # (at_Revenues / at_Expenses / at_Other), que en este servidor sale `at_Other`
-# en el 85% de las cuentas, y organiza el Balance por "cajones" (drawers) — que
+# en la gran mayoría de las cuentas, y organiza el Balance por "cajones" (drawers) — que
 # son, literalmente, las cuentas raíz del árbol.
 #
 # La clasificación NO vive aquí: vive en `clasificador_cuentas.py`, que lee el
