@@ -2,13 +2,14 @@
 Pruebas de la puerta de escritura del servidor (RENT3a) — sin red, sin S3.
 
 Lo que se prueba:
-  1. acceso.autorizar(): sin acceso privado nadie escribe (aunque mande un
-     encabezado inventado); sin identidad, sin rol o con un rol corto, tampoco;
-     en local, todo como antes.
+  1. acceso.autorizar(): la identidad sale SOLO de la sesión de HDA (los
+     encabezados de Connect o de un proxy ya no cuentan) y el rol del padrón,
+     leído en cada escritura; sin sesión, sin cuenta vigente, sin rol, con un
+     rol corto o con el padrón ilegible, nadie escribe; en local, como antes.
   2. Los manejadores REALES de app.py (atender_guardar_entradas y
      atender_guardar_reglas), con el almacén sustituido: al rechazar no se
      aplica nada, la página recibe el código del motivo y la bitácora lo anota
-     una vez por sesión; al autorizar se aplica y firma con el correo.
+     una vez por sesión; al autorizar se aplica y firma con el usuario.
   3. Un guardián sobre el código: los manejadores de Shiny solo delegan, y
      cada función que escribe pasa por la puerta ANTES de tocar el almacén.
 
@@ -30,13 +31,24 @@ for _p in (AQUI, os.path.join(RAIZ, 'finanzas'),
 sys.stdout.reconfigure(encoding='utf-8')
 
 import acceso                                                   # noqa: E402
+import puerta                                                   # noqa: E402
 
-LUIS = 'luis@ejemplo.test'
-ANA = 'ana@ejemplo.test'
-PRIVADO = {'ANALITICA_ACCESO_PRIVADO': '1',
-           'ANALITICA_ACCESOS': f'{LUIS}=administrador; {ANA}=operador; x@y=jefe'}
-PUBLICO = {'ANALITICA_ACCESOS': f'{LUIS}=administrador'}
+LUIS = 'luis'
+ANA = 'ana'
+CONTA = 'contabilidad'
+NUBE = {}                                    # publicada: sin variables de acceso
 LOCAL = {'ANALITICA_TABLERO_LOCAL': '1'}
+PADRON = {LUIS: {'rol': 'administrador'}, ANA: {'rol': 'operador'},
+          CONTA: {'rol': 'lector'}, 'x': {'rol': 'jefe'}}
+
+
+def cuenta_de(usuario):
+    return PADRON.get(usuario)
+
+
+def ses(usuario):
+    return puerta.Sesion(usuario, (PADRON.get(usuario) or {}).get('rol', ''), 'c1',
+                         '0' * 32, 0, 0)
 
 
 def cab(correo, nombre='Shiny-Server-Credentials'):
@@ -47,53 +59,57 @@ def cab(correo, nombre='Shiny-Server-Credentials'):
 def prueba_autorizar():
     A = acceso.autorizar
     E, M, R = acceso.PERMISO_ENTRADAS, acceso.PERMISO_METAS, acceso.PERMISO_REGLAS
-    # Pública: nadie, aunque el navegador mande un encabezado con el correo bueno.
-    d = A(cab(LUIS), R, PUBLICO)
-    assert not d.ok and d.codigo == 'publica' and d.usuario == '(sesión sin autenticar)'
-    assert not A({}, E, {}).ok, 'sin variables de entorno no se escribe'
-    # Privada sin identidad.
-    d = A({}, E, PRIVADO)
+    # Sin sesión nadie, aunque se pase un encabezado de Connect o de proxy, y
+    # aunque estén puestas las variables viejas.
+    viejas = {'ANALITICA_ACCESO_PRIVADO': '1', 'ANALITICA_ACCESOS': f'{LUIS}=administrador',
+              'ANALITICA_ENCABEZADO_IDENTIDAD': 'X-HD-Usuario'}
+    for falso in (None, cab(LUIS), {'X-HD-Usuario': LUIS}, LUIS, {'usuario': LUIS}):
+        d = A(falso, R, viejas, cuenta_de)
+        assert not d.ok and d.codigo == 'sin_identidad' and d.usuario == acceso.SIN_SESION, falso
+    # Sin función de cuentas, nadie (aunque la sesión sea buena).
+    assert not A(ses(LUIS), R, NUBE).ok
+    # Cuenta que ya no está vigente (desactivada o con candado: cuenta_de da None).
+    d = A(ses(LUIS), R, NUBE, lambda u: None)
+    assert not d.ok and d.codigo == 'sin_identidad' and d.usuario == LUIS
+    # Padrón ilegible: nadie.
+    def truena(u):
+        raise OSError('s3 caído')
+    d = A(ses(LUIS), R, NUBE, truena)
     assert not d.ok and d.codigo == 'sin_identidad'
-    # Encabezados genéricos de proxy NO cuentan: los manda cualquiera.
-    for nombre in ('X-Forwarded-User', 'x-rsc-user', 'x-auth-request-user'):
-        assert not A(cab(LUIS, nombre), R, PRIVADO).ok, f'{nombre} no debe contar'
-        assert not A({nombre: LUIS}, R, PRIVADO).ok
-    # Correo sin rol, y un rol inventado en la variable no da nada.
-    d = A(cab('otro@ejemplo.test'), E, PRIVADO)
-    assert not d.ok and d.codigo == 'sin_rol' and d.usuario == 'otro@ejemplo.test'
-    d = A(cab('x@y'), E, PRIVADO)
-    assert not d.ok and d.codigo == 'sin_rol', 'un rol que no existe no es un rol'
-    assert acceso.accesos(PRIVADO) == {LUIS: 'administrador', ANA: 'operador'}
-    # Operador: captura, pero no metas ni reglas.
-    assert A(cab(ANA), E, PRIVADO).ok
-    d = A(cab(ANA), M, PRIVADO)
+    # El rol sale del padrón en cada escritura, no de la sesión.
+    d = A(puerta.Sesion(ANA, 'administrador', 'c1', '0' * 32, 0, 0), M, NUBE, cuenta_de)
     assert not d.ok and d.codigo == 'rol_insuficiente' and d.rol == 'operador'
-    assert not A(cab(ANA), R, PRIVADO).ok
-    # Administrador: todo; el correo se compara sin mayúsculas, y el
-    # encabezado vale con cualquier capitalización y con el de otros tipos.
+    # Rol inventado en el padrón no es un rol.
+    d = A(ses('x'), E, NUBE, cuenta_de)
+    assert not d.ok and d.codigo == 'sin_rol'
+    # Operador: captura, pero no metas ni reglas. Lector: nada.
+    assert A(ses(ANA), E, NUBE, cuenta_de).ok
+    assert not A(ses(ANA), R, NUBE, cuenta_de).ok
     for p in (E, M, R):
-        d = A(cab(LUIS.upper()), p, PRIVADO)
-        assert d.ok and d.usuario == LUIS.upper() and d.rol == 'administrador'
-    assert A(cab(LUIS, 'rstudio-connect-credentials'), R, PRIVADO).ok
-    assert A({'SHINY-SERVER-CREDENTIALS': '{"user": "%s"}' % LUIS}, R, PRIVADO).ok
-    assert not A({'shiny-server-credentials': 'no es json'}, R, PRIVADO).ok
-    assert not A({'shiny-server-credentials': '{"user": "  "}'}, R, PRIVADO).ok
+        assert not A(ses(CONTA), p, NUBE, cuenta_de).ok
+    # Administrador: todo.
+    for p in (E, M, R):
+        d = A(ses(LUIS), p, NUBE, cuenta_de)
+        assert d.ok and d.usuario == LUIS and d.rol == 'administrador'
     # Local: como antes.
-    d = A({}, R, LOCAL)
+    d = A(None, R, LOCAL)
     assert d.ok and d.usuario.endswith('(local)')
     # Un permiso mal escrito truena, no abre.
     try:
-        A(cab(LUIS), 'aprobar_regla', PRIVADO)
+        A(ses(LUIS), 'aprobar_regla', NUBE, cuenta_de)
         raise AssertionError('un permiso desconocido debió tronar')
     except ValueError:
         pass
+    # Lo retirado ya no existe.
+    for nombre in ('correo_de', 'accesos', 'es_privada', 'ENCABEZADOS_IDENTIDAD'):
+        assert not hasattr(acceso, nombre), f'{nombre} debió retirarse'
 
 
 def prueba_identidad_para_bitacora():
-    assert acceso.identidad(cab(LUIS), PUBLICO) == '(sesión sin autenticar)'
-    assert acceso.identidad(cab(LUIS), PRIVADO) == LUIS
-    assert acceso.identidad({}, PRIVADO) == '(sesión sin autenticar)'
-    assert acceso.identidad({}, LOCAL).endswith('(local)')
+    assert acceso.identidad(None, NUBE) == acceso.SIN_SESION
+    assert acceso.identidad(cab(LUIS), NUBE) == acceso.SIN_SESION
+    assert acceso.identidad(ses(LUIS), NUBE) == LUIS
+    assert acceso.identidad(None, LOCAL).endswith('(local)')
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +154,7 @@ def _app_con_falsos():
     cfg.cambiar_reglas_costos = lambda almacen, cid, cambios: (
         f.reglas.append(cambios) or ([('editar', 'r1', 'a', 'b')], [], []))
     app.repo.almacen_por_defecto = lambda: object()
+    app._cuenta_vigente = cuenta_de
     app.repo.cliente_actual = lambda almacen: type('C', (), {'id': 'c1'})()
     app.bc.registrar = lambda almacen, cliente, acto, autor, detalle, origen='': \
         f.bitacora.append((acto, autor, detalle))
@@ -155,10 +172,10 @@ def prueba_rechazo_no_aplica_nada():
     app, f, enviar = _app_con_falsos()
     marcas = set()
     for _ in range(3):                       # tres clics de la misma sesión
-        asyncio.run(app.atender_guardar_entradas(LOTE, cab(LUIS), enviar, marcas, PUBLICO))
-        asyncio.run(app.atender_guardar_reglas(REGLAS, cab(LUIS), enviar, marcas, PUBLICO))
+        asyncio.run(app.atender_guardar_entradas(LOTE, None, enviar, marcas, NUBE))
+        asyncio.run(app.atender_guardar_reglas(REGLAS, cab(LUIS), enviar, marcas, NUBE))
     assert not f.lotes and not f.metas and not f.reglas, 'se aplicó algo sin permiso'
-    assert all(d.get('ok') is False and d.get('sin_permiso') and d.get('codigo') == 'publica'
+    assert all(d.get('ok') is False and d.get('sin_permiso') and d.get('codigo') == 'sin_identidad'
                for _, d in f.enviados), f.enviados
     assert {t for t, _ in f.enviados} == {'entradas_guardadas', 'reglas_guardadas'}
     rech = [b for b in f.bitacora if b[0] == 'escritura_rechazada']
@@ -170,16 +187,16 @@ def prueba_rechazo_no_aplica_nada():
     app, f, enviar = _app_con_falsos()
     app._rechazos_anotados.clear()
     for i in range(app.RECHAZOS_POR_HORA + 15):
-        app.registrar_rechazo('reglas', acceso.autorizar(cab(LUIS), acceso.PERMISO_REGLAS,
-                                                         PUBLICO), 1, set(), ahora=1000.0 + i)
+        app.registrar_rechazo('reglas', acceso.autorizar(None, acceso.PERMISO_REGLAS,
+                                                         NUBE), 1, set(), ahora=1000.0 + i)
     assert len(f.bitacora) == app.RECHAZOS_POR_HORA, len(f.bitacora)
-    app.registrar_rechazo('reglas', acceso.autorizar({}, acceso.PERMISO_REGLAS, PUBLICO),
+    app.registrar_rechazo('reglas', acceso.autorizar(None, acceso.PERMISO_REGLAS, NUBE),
                           1, set(), ahora=1000.0 + 3700)
     assert len(f.bitacora) == app.RECHAZOS_POR_HORA + 1, 'pasada la hora debe volver a anotar'
     app._rechazos_anotados.clear()
     # Operador con metas en el lote: no se guarda NADA del lote (ni las capturas).
     app, f, enviar = _app_con_falsos()
-    asyncio.run(app.atender_guardar_entradas(LOTE, cab(ANA), enviar, set(), PRIVADO))
+    asyncio.run(app.atender_guardar_entradas(LOTE, ses(ANA), enviar, set(), NUBE))
     assert not f.lotes and not f.metas, 'se guardó medio lote'
     assert f.enviados[-1][1]['codigo'] == 'rol_insuficiente'
 
@@ -191,9 +208,9 @@ def prueba_lote_mixto_cualquier_negativa_detiene():
     original = acceso.autorizar
     try:
         for niega in (acceso.PERMISO_ENTRADAS, acceso.PERMISO_METAS):
-            acceso.autorizar = lambda c, p, e=None, niega=niega: acceso.Decision(
+            acceso.autorizar = lambda c, p, e=None, f=None, niega=niega: acceso.Decision(
                 p != niega, LUIS, 'x', '' if p != niega else 'no', '' if p != niega else 'sin_rol')
-            d = app.decidir_entradas(LOTE, cab(LUIS), PRIVADO)
+            d = app.decidir_entradas(LOTE, ses(LUIS), NUBE, cuenta_de)
             assert not d.ok, f'negar {niega} no detuvo el lote'
     finally:
         acceso.autorizar = original
@@ -201,8 +218,8 @@ def prueba_lote_mixto_cualquier_negativa_detiene():
 
 def prueba_autorizado_aplica_y_firma():
     app, f, enviar = _app_con_falsos()
-    asyncio.run(app.atender_guardar_entradas(LOTE, cab(LUIS), enviar, set(), PRIVADO))
-    asyncio.run(app.atender_guardar_reglas(REGLAS, cab(LUIS), enviar, set(), PRIVADO))
+    asyncio.run(app.atender_guardar_entradas(LOTE, ses(LUIS), enviar, set(), NUBE))
+    asyncio.run(app.atender_guardar_reglas(REGLAS, ses(LUIS), enviar, set(), NUBE))
     assert f.lotes and f.lotes[0][1] == LUIS and f.metas[0][1] == LUIS
     assert f.reglas == [REGLAS['cambios']]
     assert all(d.get('ok') for _, d in f.enviados), f.enviados
@@ -210,12 +227,12 @@ def prueba_autorizado_aplica_y_firma():
     assert not [b for b in f.bitacora if b[0] == 'escritura_rechazada']
     # Operador solo con capturas: sí.
     app, f, enviar = _app_con_falsos()
-    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, cab(ANA),
-                                             enviar, set(), PRIVADO))
+    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, ses(ANA),
+                                             enviar, set(), NUBE))
     assert f.lotes and f.lotes[0][1] == ANA
-    # Local, sin encabezados: como antes.
+    # Local, sin sesión: como antes.
     app, f, enviar = _app_con_falsos()
-    asyncio.run(app.atender_guardar_reglas(REGLAS, {}, enviar, set(), LOCAL))
+    asyncio.run(app.atender_guardar_reglas(REGLAS, None, enviar, set(), LOCAL))
     assert f.reglas and f.enviados[-1][1]['autor'].endswith('(local)')
 
 
@@ -261,74 +278,62 @@ def prueba_guardian_codigo():
         assert p in repo.PERMISOS and 'servidor/app.py' in repo.PERMISOS[p]
 
 
-PROXY = {'ANALITICA_ACCESO_PRIVADO': '1', 'ANALITICA_ENCABEZADO_IDENTIDAD': 'X-HD-Usuario',
-         'ANALITICA_ACCESOS': 'luis=administrador; contabilidad=lector'}
-
-
-def prueba_proxy_propio():
-    """Detrás de Caddy (servidor propio): el usuario viene en X-HD-Usuario."""
-    A = acceso.autorizar
-    E, M, R = acceso.PERMISO_ENTRADAS, acceso.PERMISO_METAS, acceso.PERMISO_REGLAS
-    for p in (E, M, R):
-        d = A({'X-HD-Usuario': 'luis'}, p, PROXY)
-        assert d.ok and d.usuario == 'luis' and d.rol == 'administrador', d
-    assert A({'x-hd-usuario': 'luis'}, R, PROXY).ok, 'el nombre del encabezado no distingue mayúsculas'
-    # El compartido de Contabilidad es lector: no captura, no cambia metas, no aprueba reglas.
-    for p in (E, M, R):
-        d = A({'X-HD-Usuario': 'contabilidad'}, p, PROXY)
-        assert not d.ok and d.codigo == 'rol_insuficiente' and d.rol == 'lector', (p, d)
-    assert acceso.identidad({'X-HD-Usuario': 'contabilidad'}, PROXY) == 'contabilidad'
-    # Con encabezado propio, los de Connect NO cuentan (un navegador podría inventarlos).
-    env = dict(PROXY, ANALITICA_ACCESOS=PROXY['ANALITICA_ACCESOS'] + f'; {LUIS}=administrador')
-    d = A(cab(LUIS), R, env)
-    assert not d.ok and d.codigo == 'sin_identidad', d
-    # Sin la declaración de que el proxy garantiza el encabezado, nadie escribe.
-    sin_privado = {k: v for k, v in PROXY.items() if k != 'ANALITICA_ACCESO_PRIVADO'}
-    assert A({'X-HD-Usuario': 'luis'}, R, sin_privado).codigo == 'publica'
-    # Valores raros no son un usuario (los espacios de las orillas se recortan,
-    # como en cualquier encabezado HTTP; uno en medio, no).
-    for raro in ('', 'luis admin', 'luis\nadmin', 'a' * 200, '{"user": "luis"}', '../luis'):
-        assert not A({'X-HD-Usuario': raro}, R, PROXY).ok, repr(raro)
-        assert acceso.correo_de({'X-HD-Usuario': raro}, PROXY) is None, repr(raro)
-    assert acceso.correo_de({'X-HD-Usuario': '  luis  '}, PROXY) == 'luis'
-
-
-def prueba_compartido_no_escribe_en_la_app():
-    """Por los manejadores REALES: el usuario compartido no escribe nada."""
-    app, f, enviar = _app_con_falsos()
-    marcas = set()
-    cab_c = {'X-HD-Usuario': 'contabilidad'}
-    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, cab_c, enviar, marcas, PROXY))
-    asyncio.run(app.atender_guardar_entradas({'metas': LOTE['metas']}, cab_c, enviar, marcas, PROXY))
-    asyncio.run(app.atender_guardar_reglas(REGLAS, cab_c, enviar, marcas, PROXY))
-    assert not f.lotes and not f.metas and not f.reglas, 'el compartido escribió'
-    assert all(d.get('sin_permiso') and d.get('codigo') == 'rol_insuficiente' for _, d in f.enviados)
-    # Luis sí, por el mismo proxy.
-    asyncio.run(app.atender_guardar_reglas(REGLAS, {'X-HD-Usuario': 'luis'}, enviar, set(), PROXY))
-    assert f.reglas == [REGLAS['cambios']] and f.enviados[-1][1]['autor'] == 'luis'
+def prueba_cuenta_vigente_de_la_puerta():
+    """Lo que app.py pasa como cuenta_de: la cuenta ACTIVA y sin candado."""
+    p = puerta.Puerta(lambda: None)
+    padron = {'usuarios': {
+        'a': {'rol': 'operador', 'activo': True, 'candado': False},
+        'b': {'rol': 'operador', 'activo': False},
+        'c': {'rol': 'operador', 'activo': True, 'candado': True},
+        'd': {'rol': 'operador', 'activo': 'true'}}}
+    p._leer = lambda ruta, forzar=False: padron
+    assert p.cuenta_vigente('a')['rol'] == 'operador'
+    for u in ('b', 'c', 'd', 'zz'):
+        assert p.cuenta_vigente(u) is None, u
 
 
 def prueba_contabilidad_operador():
-    """La configuración de producción que decidió Luis: Contabilidad captura,
-    pero metas y reglas siguen siendo solo suyas."""
-    env = dict(PROXY, ANALITICA_ACCESOS='luis=administrador;contabilidad=operador')
+    """Por los manejadores REALES: un operador captura, pero metas y reglas
+    siguen siendo del administrador; un lector no escribe nada."""
     app, f, enviar = _app_con_falsos()
-    cab_c = {'X-HD-Usuario': 'contabilidad'}
-    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, cab_c, enviar, set(), env))
-    assert f.lotes and f.lotes[0][1] == 'contabilidad', 'operador debe poder capturar'
-    asyncio.run(app.atender_guardar_entradas({'metas': LOTE['metas']}, cab_c, enviar, set(), env))
-    asyncio.run(app.atender_guardar_entradas(LOTE, cab_c, enviar, set(), env))   # mixto: nada
-    asyncio.run(app.atender_guardar_reglas(REGLAS, cab_c, enviar, set(), env))
+    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, ses(ANA), enviar, set(), NUBE))
+    assert f.lotes and f.lotes[0][1] == ANA, 'operador debe poder capturar'
+    asyncio.run(app.atender_guardar_entradas({'metas': LOTE['metas']}, ses(ANA), enviar, set(), NUBE))
+    asyncio.run(app.atender_guardar_entradas(LOTE, ses(ANA), enviar, set(), NUBE))   # mixto: nada
+    asyncio.run(app.atender_guardar_reglas(REGLAS, ses(ANA), enviar, set(), NUBE))
     assert len(f.lotes) == 1 and not f.metas and not f.reglas, 'operador cambió metas o reglas'
     assert [d.get('codigo') for _, d in f.enviados[1:]] == ['rol_insuficiente'] * 3
+    app, f, enviar = _app_con_falsos()
+    asyncio.run(app.atender_guardar_entradas({'cambios': LOTE['cambios']}, ses(CONTA), enviar, set(), NUBE))
+    asyncio.run(app.atender_guardar_reglas(REGLAS, ses(CONTA), enviar, set(), NUBE))
+    assert not f.lotes and not f.reglas, 'el lector escribió'
+
+
+def prueba_app_lee_la_sesion_del_scope():
+    """server() toma la sesión del scope que dejó la puerta, no de encabezados."""
+    app = _cargar_app()
+
+    class Conn:
+        def __init__(self, scope):
+            self.scope = scope
+            self.headers = cab(LUIS)
+
+    class S:
+        def __init__(self, scope):
+            self.http_conn = Conn(scope)
+    assert app._sesion(S({'hda.sesion': ses(LUIS)})) == ses(LUIS)
+    assert app._sesion(S({})) is None, 'sin sesión de la puerta no hay identidad'
+    assert app._sesion(S({'hda.sesion': {'usuario': LUIS}})) is None, 'solo una Sesion vale'
+    assert app._autor_de(S({})) == acceso.SIN_SESION
+    assert app._autor_de(S({'hda.sesion': ses(ANA)})) == ANA
 
 
 def correr() -> bool:
     casos = [prueba_autorizar, prueba_identidad_para_bitacora,
              prueba_rechazo_no_aplica_nada, prueba_lote_mixto_cualquier_negativa_detiene,
              prueba_autorizado_aplica_y_firma,
-             prueba_guardian_codigo, prueba_proxy_propio,
-             prueba_compartido_no_escribe_en_la_app, prueba_contabilidad_operador]
+             prueba_guardian_codigo, prueba_cuenta_vigente_de_la_puerta,
+             prueba_contabilidad_operador, prueba_app_lee_la_sesion_del_scope]
     fallos = 0
     for p in casos:
         try:

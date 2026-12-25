@@ -74,6 +74,12 @@ ACTOS = {
     'escritura_rechazada': 'Intentó guardar sin identidad o sin permiso (no se aplicó)',
     'consulta':    'Consultó la bitácora',
     'exportacion': 'Exportó la hoja de captura',
+    # La puerta de HDA (servidor/puerta.py) y las cuentas (alta_usuario.py).
+    'entrada':         'Entró con su contraseña',
+    'entrada_fallida': 'Intento de entrada rechazado (se anota la huella, nunca el nombre tecleado)',
+    'salida':          'Cerró su sesión',
+    'alta_usuario':    'Dio de alta una cuenta',
+    'cambio_usuario':  'Cambió una cuenta (rol, activa, candado o contraseña)',
 }
 
 

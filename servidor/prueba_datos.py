@@ -180,6 +180,11 @@ def prueba_ruta_en_la_app_real():
     s3 = S3Falso(OBJ)
     original = datos.FUENTE
     datos.FUENTE = _fuente(s3)
+    # Aquí se prueba la ruta; la puerta que va delante (sin sesión, 401 sin
+    # tocar S3) se prueba en prueba_puerta.py. Se abre como en local.
+    st, _ = asyncio.run(_llamar(app.app, '/datos/rows-2026.json'))
+    assert st == 401 and not s3.llamadas, 'sin sesión, la puerta debe contestar antes'
+    app.app._con_puerta.local = lambda: True
     try:
         st, cuerpo = asyncio.run(_llamar(app.app, '/datos/rows-2026.json'))
         assert st == 200 and cuerpo == b'{"n":1}', (st, cuerpo)

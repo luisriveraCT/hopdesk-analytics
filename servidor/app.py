@@ -47,11 +47,12 @@ El nombre sale de la sesión, no de un campo que alguien llene: un autor que se
 teclea es un autor que se puede inventar, y la bitácora existe precisamente
 para poder preguntar quién decidió una cifra.
 
-Y NINGUNA ESCRITURA PROCEDE SIN IDENTIDAD Y SIN PERMISO (ver acceso.py). En
-Connect Cloud la identidad solo llega si la app está compartida en privado; si
-está pública, nadie puede guardar desde la app. Lo intentado queda en el
-registro del servidor y en la bitácora, sin aplicarse. En local (actualizar.py
---ver) todo sigue como antes.
+Y NADA SE VE NI SE ESCRIBE SIN UNA CUENTA DE HDA (ver puerta.py y acceso.py).
+La puerta va delante de toda la app: sin sesión, la página es la de entrada,
+`/datos/` contesta 401 y el websocket se cierra. Las escrituras, además,
+exigen el permiso del rol de la cuenta. Lo intentado y rechazado queda en el
+registro del servidor y en la bitácora, sin aplicarse. En local
+(actualizar.py --ver) todo sigue como antes.
 ===============================================================================
 """
 import os
@@ -79,6 +80,7 @@ from shiny import App, ui, reactive, Session   # noqa: E402
 
 import entradas_manuales as em                 # noqa: E402
 import acceso                                  # noqa: E402
+import puerta                                  # noqa: E402
 import bitacora_cambios as bc                  # noqa: E402
 import repositorio as repo                     # noqa: E402
 from modelo import CLAVE_GRUPO                 # noqa: E402
@@ -210,6 +212,13 @@ def _etiqueta_almacen() -> str:
 
 
 MARCADOR = '<meta name="shiny-dependency-placeholder" content="">'
+# «Salir» de la puerta (puerta.py): un POST que revoca la sesión. Discreto, en
+# una esquina, sin tocar la plantilla del tablero.
+BOTON_SALIR = (
+    '<form method="post" action="salir" id="hda-salir" style="position:fixed;left:10px;'
+    'bottom:10px;z-index:2147483000;margin:0"><button type="submit" style="font:12px '
+    'system-ui,sans-serif;padding:4px 10px;border:1px solid #CFC8B6;border-radius:6px;'
+    'background:#fff;color:#13213A;cursor:pointer;opacity:.85">Salir</button></form>')
 _servido = {'crudo': None, 'texto': None}
 
 
@@ -240,6 +249,8 @@ def _html_actual():
         MARCADOR,
         f'<meta name="almacen-activo" content="{_etiqueta_almacen()}">\n' + MARCADOR,
         1)
+    if not TABLERO_LOCAL and texto.count('</body>') == 1:
+        texto = texto.replace('</body>', BOTON_SALIR + '</body>', 1)
     _servido['crudo'], _servido['texto'] = html, texto
     return texto
 
@@ -328,18 +339,43 @@ def recalcular_series(entradas_obj, cliente=None):
     return series, periodicas
 
 
-def _cabeceras(session) -> dict:
-    """Los encabezados de la petición que abrió la sesión ({} si no hay)."""
+# ---------------------------------------------------------------------------
+# La puerta: una sola por proceso (su caché y su tope de intentos son de aquí)
+# ---------------------------------------------------------------------------
+_almacen_puerta = {'a': None}
+
+
+def _almacen_de_la_puerta():
+    if _almacen_puerta['a'] is None:
+        _almacen_puerta['a'] = repo.almacen_por_defecto()
+    return _almacen_puerta['a']
+
+
+def _anotar_puerta(acto, autor, detalle):
+    almacen = _almacen_de_la_puerta()
+    bc.registrar(almacen, repo.cliente_actual(almacen), acto, autor, detalle,
+                 origen='tablero')
+
+
+PUERTA = puerta.Puerta(_almacen_de_la_puerta, bitacora=_anotar_puerta)
+
+
+def _cuenta_vigente(usuario):
+    return PUERTA.cuenta_vigente(usuario)
+
+
+def _sesion(session):
+    """La sesión de HDA que la puerta verificó al abrir el websocket, o None."""
     try:
-        return dict(session.http_conn.headers)
+        return puerta.sesion_de_scope(session.http_conn.scope)
     except Exception:                                        # noqa: BLE001
-        return {}
+        return None
 
 
 def _autor_de(session: Session) -> str:
     """Quién está capturando, según la sesión (ver acceso.identidad). Nunca
     inventa un nombre: si no lo sabe, lo dice."""
-    return acceso.identidad(_cabeceras(session))
+    return acceso.identidad(_sesion(session))
 
 
 def aplicar_lote(cambios, autor):
@@ -527,7 +563,7 @@ def calcular_modelo(pedido):
 # ---------------------------------------------------------------------------
 # LAS ESCRITURAS DEL TABLERO: primero la puerta, después el almacén
 # ---------------------------------------------------------------------------
-def decidir_entradas(lote, cabeceras, entorno=None):
+def decidir_entradas(lote, sesion, entorno=None, cuenta_de=None):
     """¿Puede esta sesión guardar este lote? Las capturas exigen
     capturar_entradas y las metas cambiar_metas; si falta uno, no se guarda
     nada del lote (nunca la mitad)."""
@@ -538,7 +574,7 @@ def decidir_entradas(lote, cabeceras, entorno=None):
         permisos.append(acceso.PERMISO_METAS)
     decision = None
     for permiso in permisos or [acceso.PERMISO_ENTRADAS]:
-        decision = acceso.autorizar(cabeceras, permiso, entorno)
+        decision = acceso.autorizar(sesion, permiso, entorno, cuenta_de or _cuenta_vigente)
         if not decision.ok:
             return decision
     return decision
@@ -577,13 +613,14 @@ def registrar_rechazo(que, decision, n_cambios, marcas, ahora=None):
               file=sys.stderr, flush=True)
 
 
-async def atender_guardar_entradas(lote, cabeceras, enviar, marcas, entorno=None):
+async def atender_guardar_entradas(lote, sesion, enviar, marcas, entorno=None,
+                                   cuenta_de=None):
     """Guardar capturas y metas desde la hoja. `enviar(tipo, datos)` contesta
     a la página."""
     lote = lote or {}
     cambios = lote.get('cambios') or []
     metas = lote.get('metas') or {}
-    decision = decidir_entradas(lote, cabeceras, entorno)
+    decision = decidir_entradas(lote, sesion, entorno, cuenta_de)
     if not decision.ok:
         registrar_rechazo('entradas', decision, len(cambios) + len(metas), marcas)
         await enviar('entradas_guardadas', {'ok': False, 'mensaje': decision.motivo,
@@ -636,11 +673,13 @@ async def atender_guardar_entradas(lote, cabeceras, enviar, marcas, entorno=None
                        f'El detalle quedó en el registro del servidor.'})
 
 
-async def atender_guardar_reglas(lote, cabeceras, enviar, marcas, entorno=None):
+async def atender_guardar_reglas(lote, sesion, enviar, marcas, entorno=None,
+                                 cuenta_de=None):
     """Guardar reglas del detective de costos (exige aprobar_reglas)."""
     lote = lote or {}
     cambios = lote.get('cambios') or []
-    decision = acceso.autorizar(cabeceras, acceso.PERMISO_REGLAS, entorno)
+    decision = acceso.autorizar(sesion, acceso.PERMISO_REGLAS, entorno,
+                                cuenta_de or _cuenta_vigente)
     if not decision.ok:
         registrar_rechazo('reglas', decision, len(cambios), marcas)
         await enviar('reglas_guardadas', {'ok': False, 'mensaje': decision.motivo,
@@ -741,7 +780,7 @@ def server(input, output, session):        # noqa: A002
     @reactive.effect
     @reactive.event(input.guardar_entradas)
     async def _guardar():
-        await atender_guardar_entradas(input.guardar_entradas(), _cabeceras(session),
+        await atender_guardar_entradas(input.guardar_entradas(), _sesion(session),
                                        session.send_custom_message, marcas)
 
     # REGLAS DEL DETECTIVE DE COSTOS. Misma puerta que la línea de comandos
@@ -753,7 +792,7 @@ def server(input, output, session):        # noqa: A002
     @reactive.effect
     @reactive.event(input.guardar_reglas_costos)
     async def _guardar_reglas():
-        await atender_guardar_reglas(input.guardar_reglas_costos(), _cabeceras(session),
+        await atender_guardar_reglas(input.guardar_reglas_costos(), _sesion(session),
                                      session.send_custom_message, marcas)
 
 # En modo local la página pide sus datos y librerías con rutas relativas
@@ -764,10 +803,13 @@ _estaticos = ({'/data': os.path.join(RAIZ, 'dashboard', 'data'),
               if TABLERO_LOCAL else None)
 
 class _AppConDatos(App):
-    """La app de siempre, más una ruta: `/datos/{ruta}` entrega los archivos
-    pesados del tablero leyéndolos de S3 con las credenciales de la app (ver
-    datos.py). Así el bucket no tiene que ser público. Va ANTES de las rutas
-    de Shiny para que ninguna de ellas la tape."""
+    """La app de siempre, más dos cosas:
+      · una ruta: `/datos/{ruta}` entrega los archivos pesados del tablero
+        leyéndolos de S3 con las credenciales de la app (ver datos.py). Así el
+        bucket no tiene que ser público. Va ANTES de las rutas de Shiny para
+        que ninguna de ellas la tape;
+      · la puerta (puerta.Middleware) DELANTE de todo: la página, `/datos/`,
+        el websocket y los estáticos de Shiny. Sin sesión no pasa nada."""
 
     def init_starlette_app(self):
         from starlette.routing import Route
@@ -775,7 +817,11 @@ class _AppConDatos(App):
         sa = super().init_starlette_app()
         sa.router.routes.insert(0, Route('/datos/{ruta:path}', datos.entregar,
                                          methods=['GET', 'HEAD']))
+        self._con_puerta = puerta.Middleware(sa, PUERTA, acceso.es_local)
         return sa
+
+    async def __call__(self, scope, receive, send):
+        await self._con_puerta(scope, receive, send)
 
 
 app = _AppConDatos(app_ui, server, static_assets=_estaticos)

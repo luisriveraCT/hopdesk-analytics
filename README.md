@@ -45,6 +45,26 @@ nuevos no requiere tocar Git ni volver a desplegar la aplicación.**
 
 Solo se vuelve a GitHub cuando cambia el código.
 
+### Quién entra
+
+La aplicación publicada pide usuario y contraseña de una cuenta de HDA
+(`servidor/puerta.py`). No usa la identidad de la plataforma donde se publica:
+las cuentas, la llave y las sesiones viven en el almacén privado (`config/acceso/`)
+y se mudan con él. Sin sesión, la página es la de entrada y los datos contestan 401.
+
+Las cuentas se administran desde la terminal, con las credenciales de AWS de
+siempre, hasta que exista la pantalla de Usuarios:
+
+```
+python servidor/alta_usuario.py primer-admin luis     # la primera vez: crea la llave y al administrador
+python servidor/alta_usuario.py alta ana.lopez operador --nombre "Ana López"
+python servidor/alta_usuario.py candado ana.lopez     # niega al instante
+python servidor/alta_usuario.py lista
+```
+
+`primer-admin` va **antes** de publicar la versión con la puerta: sin llave ni
+padrón, la aplicación no deja entrar a nadie.
+
 ### Otras banderas útiles
 
 | Bandera | Qué hace |
