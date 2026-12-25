@@ -682,7 +682,7 @@ button:hover { background:var(--marino2); }
 .bien { margin:0 0 6px; padding:10px 12px; border-radius:8px; font-size:14px;
         background:#E3E8F0; color:var(--marino); border:1px solid #8FA6CC; }
 .pie { margin:18px 0 0; font-size:12px; color:var(--texto2); }
-.pie a, td a { color:var(--oro-texto); }
+.pie a, td a, .sub a { color:var(--oro-texto); }
 table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
 th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--borde); vertical-align:top; }
 th { color:var(--texto2); font-weight:700; }

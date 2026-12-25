@@ -100,10 +100,13 @@ def pagina_usuarios(padron: dict, modo_correo: str, mensaje: str = '', clase: st
                      f'<p class="enlace">{_e(enlace)}</p>') if enlace else ''
     opciones = ''.join(f'<option value="{r}"{" selected" if r == "operador" else ""}>{r}</option>'
                        for r in ROLES_INVITABLES)
+    vacio = '<tr><td colspan="5">Sin cuentas.</td></tr>'
+    tabla = ('<table><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th>'
+             '<th>Acciones</th></tr></thead><tbody>' + ("".join(filas) or vacio) + '</tbody></table>')
+    # Invitar va ARRIBA: es lo que más se hace, y en una pantalla de ~630 px de
+    # alto debajo de la lista quedaba fuera de la vista.
     cuerpo = f'''<p class="sub">Usuarios · <a href="./">volver al tablero</a></p>
 {puerta.aviso_html(mensaje, clase)}{bloque_enlace}
-<table><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
-<tbody>{"".join(filas) or '<tr><td colspan="5">Sin cuentas.</td></tr>'}</tbody></table>
 <h2>Invitar a una persona</h2>
 <p class="sub">{_e(correo_txt)}</p>
 <form method="post" action="usuarios"><input type="hidden" name="accion" value="invitar">
@@ -111,12 +114,13 @@ def pagina_usuarios(padron: dict, modo_correo: str, mensaje: str = '', clase: st
 <div><label for="i-usuario">Usuario</label><input id="i-usuario" name="usuario" maxlength="64" required
   autocapitalize="none" spellcheck="false" placeholder="ana.lopez"></div>
 <div><label for="i-nombre">Nombre</label><input id="i-nombre" name="nombre" maxlength="120"></div>
-</div><div class="fila">
 <div><label for="i-correo">Correo</label><input id="i-correo" name="correo" type="email" maxlength="254"></div>
 <div><label for="i-rol">Rol</label><select id="i-rol" name="rol">{opciones}</select></div>
 </div>
 <button type="submit">Invitar</button></form>
-<p class="pie">Operador: captura entradas. Lector: solo ve. Cambiar metas y aprobar reglas es solo del administrador.</p>'''
+<p class="pie">Operador: captura entradas. Lector: solo ve. Cambiar metas y aprobar reglas es solo del administrador.</p>
+<h2>Cuentas</h2>
+{tabla}'''
     return puerta.documento('Usuarios', cuerpo, ancho=980)
 
 
