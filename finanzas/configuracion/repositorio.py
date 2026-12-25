@@ -53,6 +53,9 @@ PERMISOS: Dict[str, str] = {
     'capturar_entradas': 'servidor/app.py — guardar capturas manuales desde la hoja',
     'cambiar_metas':     'servidor/app.py — guardar metas del semáforo',
     'aprobar_reglas':    'servidor/app.py — guardar reglas del detective de costos',
+    # La pantalla de Usuarios (paso 1B): la verifica servidor/usuarios_web.py
+    # (Cuentas.es_admin) en cada GET y POST de /usuarios.
+    'administrar_usuarios': 'servidor/usuarios_web.py — invitar, cambiar rol, desactivar y candado',
 }
 
 # Roles, de menor a mayor. Un rol incluye lo de los anteriores.
@@ -60,7 +63,8 @@ ROLES: Dict[str, List[str]] = {
     'lector':        ['ver_configuracion'],
     'operador':      ['ver_configuracion', 'extraer_datos', 'capturar_entradas'],
     'administrador': ['ver_configuracion', 'extraer_datos', 'configurar_erp',
-                      'capturar_entradas', 'cambiar_metas', 'aprobar_reglas'],
+                      'capturar_entradas', 'cambiar_metas', 'aprobar_reglas',
+                      'administrar_usuarios'],
 }
 
 

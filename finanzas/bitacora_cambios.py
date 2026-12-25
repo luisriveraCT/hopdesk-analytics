@@ -80,6 +80,7 @@ ACTOS = {
     'salida':          'Cerró su sesión',
     'alta_usuario':    'Dio de alta una cuenta',
     'cambio_usuario':  'Cambió una cuenta (rol, activa, candado o contraseña)',
+    'invitacion':      'Emitió un enlace de invitación o de restablecimiento (nunca se anota el enlace)',
 }
 
 

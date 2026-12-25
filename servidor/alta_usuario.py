@@ -24,6 +24,14 @@ es el de AWS.
     python servidor/alta_usuario.py desactivar ana.lopez
     python servidor/alta_usuario.py activar ana.lopez
     python servidor/alta_usuario.py lista                    cuentas y estado
+    python servidor/alta_usuario.py correo
+        La llave de Resend PROPIA de HDA (créala en Resend con permiso solo de
+        envío y dominio mail.hopdesk.app). Se pide sin eco y se guarda en
+        config/acceso/correo.json; nunca se imprime. Sin ella, la pantalla de
+        Usuarios muestra los enlaces para mandarlos a mano.
+
+Desde el paso 1B, lo normal es la pantalla de Usuarios del tablero
+(/usuarios): invitar por correo, restablecer, rol, desactivar y candado.
 
 Cada cambio queda en la bitácora del cliente, firmado por el usuario del
 sistema operativo. Nada de lo que imprime es secreto: ni contraseñas, ni
@@ -80,11 +88,22 @@ def _cliente_id(almacen) -> str:
 
 def ejecutar(args, almacen, leer=getpass.getpass) -> int:
     u = puerta.normalizar_usuario(getattr(args, 'usuario', '') or '')
+    if args.accion == 'correo':
+        import correo
+        llave = leer('Llave de Resend de HDA (re_…, no se ve al teclear): ').strip()
+        try:
+            correo.guardar_llave(almacen, llave)
+        except ValueError as e:
+            print(f'No se cambió nada: {e}')
+            return 1
+        print('Listo: llave de correo guardada en config/' + correo.RUTA + '.')
+        return 0
+
     if args.accion == 'lista':
         datos, _ = almacen.leer(puerta.RUTA_PADRON)
         for nombre, c in sorted(((datos or {}).get('usuarios') or {}).items()):
             estado = ('activa' if c.get('activo') else 'desactivada') + (
-                ' · CANDADO' if c.get('candado') else '')
+                ' · CANDADO' if c.get('candado') else '') + ('' if c.get('hash') else ' · pendiente')
             print(f'  {nombre:24} {c.get("rol", ""):14} {estado}  alta {c.get("alta", "")}')
         return 0
 
@@ -159,6 +178,7 @@ def analizador() -> argparse.ArgumentParser:
     for nombre in ('contrasena', 'candado', 'quitar-candado', 'desactivar', 'activar'):
         sub.add_parser(nombre).add_argument('usuario')
     sub.add_parser('lista')
+    sub.add_parser('correo')
     return a
 
 

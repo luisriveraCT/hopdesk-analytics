@@ -545,7 +545,23 @@ def prueba_boton_salir_y_datos_no_sirve_config():
     app._etiqueta_almacen = lambda: 'local'
     app._servido.update(crudo=None, texto=None)
     texto = app._html_actual()
-    assert texto.count('id="hda-salir"') == 1 and 'action="salir"' in texto
+    assert texto.count(app.MARCA_BARRA) == 1, 'el tablero guarda el lugar de la barra'
+
+    class Pet:
+        def __init__(self, sesion):
+            self.scope = {'hda.sesion': sesion} if sesion else {}
+
+    app.ui = type('U', (), {'page_html': staticmethod(lambda x: x)})   # el texto tal cual
+
+    def pagina(sesion):
+        return app.app_ui(Pet(sesion))
+    admin = puerta.Sesion('luis', 'administrador', 'c1', '0' * 32, 0, 0)
+    oper = puerta.Sesion('ana', 'operador', 'c1', '0' * 32, 0, 0)
+    for s_, ve_usuarios in ((admin, True), (oper, False)):
+        t = pagina(s_)
+        assert t.count('id="hda-salir"') == 1 and 'action="salir"' in t and 'href="cuenta"' in t
+        assert ('href="usuarios"' in t) == ve_usuarios, (s_.rol, ve_usuarios)
+        assert app.MARCA_BARRA not in t
     for ruta in ('../config/acceso/llave.json', 'config/acceso/usuarios.json',
                  'acceso/llave.json', 'acceso/sesiones.json', 'rows-2026.json/../../x'):
         assert datos.llave_permitida(ruta) is None, ruta

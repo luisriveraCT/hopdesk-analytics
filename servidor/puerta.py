@@ -89,6 +89,7 @@ SCRYPT_N, SCRYPT_R, SCRYPT_P, SCRYPT_LARGO = 2 ** 15, 8, 1, 32
 SCRYPT_MAXMEM = 64 * 1024 * 1024
 
 USUARIO_RE = re.compile(r'[a-z0-9][a-z0-9._-]{0,63}')
+CORREO_RE = re.compile(r'[^@\s<>"\',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}')
 _LLAVE_RE = re.compile(r'[0-9a-f]{64}')
 
 
@@ -415,6 +416,13 @@ class Puerta:
             return None
         return firmar(ll[0], {'u': s.usuario, 'j': s.jti, 'p': s.contrasena_en, 'e': ahora})
 
+    def emitir(self, usuario: str, contrasena_en: int) -> str:
+        """Una cookie nueva para `usuario` (tras una invitación o un cambio de
+        contraseña: `contrasena_en` es el momento en que se puso)."""
+        ll = self._llaves()
+        return firmar(ll[0], {'u': usuario, 'j': secrets.token_hex(16),
+                              'p': int(contrasena_en), 'e': int(self._reloj())})
+
     def max_age(self, s: Sesion) -> int:
         ahora = self._reloj()
         return int(min(DESLIZANTE_S, ABSOLUTO_S - (ahora - s.contrasena_en)))
@@ -561,6 +569,35 @@ def alta(almacen, usuario: str, rol: str, contrasena: str, cliente: str,
     cambiar_cuenta(almacen, usuario, crear)
 
 
+def correo_valido(correo) -> bool:
+    return isinstance(correo, str) and bool(CORREO_RE.fullmatch(correo.strip()))
+
+
+def crear_pendiente(almacen, usuario: str, rol: str, cliente: str, nombre: str = '',
+                    correo: str = '', ahora: Optional[float] = None) -> str:
+    """Una cuenta SIN contraseña (la pone la persona con su invitación). No
+    puede entrar hasta entonces: revisar_contrasena(None) es falso."""
+    import repositorio as repo
+    usuario = normalizar_usuario(usuario)
+    if not usuario_valido(usuario):
+        raise ErrorCuenta('El usuario solo admite minúsculas, números, punto, guion y '
+                          'guion bajo (hasta 64).')
+    if rol not in repo.ROLES:
+        raise ErrorCuenta(f'Rol desconocido: {rol!r}.')
+    if correo and not correo_valido(correo):
+        raise ErrorCuenta('El correo no tiene una forma válida.')
+    t = int(time.time() if ahora is None else ahora)
+
+    def crear(actual):
+        if actual is not None:
+            raise ErrorCuenta(f'La cuenta {usuario} ya existe.')
+        return {'hash': None, 'rol': rol, 'activo': True, 'candado': False,
+                'cliente': cliente, 'nombre': (nombre or '')[:120], 'correo': (correo or '').strip(),
+                'alta': ahora_iso(t), 'contrasena_en': t}
+    cambiar_cuenta(almacen, usuario, crear)
+    return usuario
+
+
 def _existente(usuario):
     def f(actual):
         if actual is None:
@@ -619,45 +656,71 @@ def _minutos(s: int) -> str:
     return '1 minuto' if m == 1 else f'{m} minutos'
 
 
+ESTILO = """
+:root { --fondo:#EEECE5; --sup:#FFFFFF; --borde:#CFC8B6; --texto:#1A2233; --texto2:#5A6474;
+        --marino:#13213A; --marino2:#24365A; --oro:#C9AE6E; --oro-texto:#8A6D2C; --foco:#7A5F22; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+       background:var(--fondo); color:var(--texto);
+       font-family:'Lato', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+main { width:min(var(--ancho, 380px), 94vw); background:var(--sup); border:1px solid var(--borde);
+       border-top:4px solid var(--oro); border-radius:12px; padding:28px 28px 22px; margin:24px 0;
+       box-shadow:0 1px 3px rgba(19,33,58,.10); }
+h1 { margin:0 0 4px; font-family:'Fraunces', Georgia, 'Times New Roman', serif;
+     color:var(--marino); font-size:26px; }
+h2 { margin:26px 0 6px; font-size:16px; color:var(--marino); }
+.sub { margin:0 0 20px; color:var(--texto2); font-size:14px; }
+label { display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }
+input, select { width:100%; padding:10px 12px; font-size:15px; border:1px solid var(--borde);
+        border-radius:8px; color:var(--texto); background:#fff; }
+input:focus, button:focus, select:focus, a:focus { outline:2px solid var(--foco); outline-offset:2px; }
+button { margin-top:20px; width:100%; padding:11px; font-size:15px; font-weight:700;
+         color:#fff; background:var(--marino); border:0; border-radius:8px; cursor:pointer; }
+button:hover { background:var(--marino2); }
+.aviso { margin:0 0 6px; padding:10px 12px; border-radius:8px; font-size:14px;
+         background:#F6EFDD; color:#5C4716; border:1px solid var(--oro); }
+.bien { margin:0 0 6px; padding:10px 12px; border-radius:8px; font-size:14px;
+        background:#E3E8F0; color:var(--marino); border:1px solid #8FA6CC; }
+.pie { margin:18px 0 0; font-size:12px; color:var(--texto2); }
+.pie a, td a { color:var(--oro-texto); }
+table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--borde); vertical-align:top; }
+th { color:var(--texto2); font-weight:700; }
+td form { display:inline; margin:0; }
+td button { width:auto; margin:0 4px 4px 0; padding:4px 9px; font-size:12px; font-weight:700;
+            background:#fff; color:var(--marino); border:1px solid var(--borde); border-radius:6px; }
+td button:hover { background:var(--fondo); }
+td select { width:auto; padding:3px 6px; font-size:12px; }
+.fila { display:flex; gap:10px; flex-wrap:wrap; }
+.fila > div { flex:1 1 160px; }
+.enlace { word-break:break-all; font-family:ui-monospace, Consolas, monospace; font-size:12px;
+          background:var(--fondo); padding:8px; border-radius:6px; }
+"""
+
+
+def documento(titulo: str, cuerpo: str, ancho: int = 380) -> str:
+    """Una página propia de HDA (entrada, cuenta, invitación, Usuarios): sin
+    fuentes, scripts ni nada externo."""
+    return (f'<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8">\n'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f'<meta name="robots" content="noindex">\n<title>HDA · {html.escape(titulo)}</title>\n'
+            f'<style>{ESTILO}</style></head>\n'
+            f'<body><main style="--ancho:{int(ancho)}px">\n<h1>HDA</h1>\n{cuerpo}\n</main></body></html>')
+
+
+def aviso_html(msg: str, clase: str = 'aviso') -> str:
+    if not msg:
+        return ''
+    papel = 'alert' if clase == 'aviso' else 'status'
+    return f'<p class="{clase}" role="{papel}">{html.escape(msg)}</p>'
+
+
 def pagina_entrada(motivo: str = '', espera_s: int = 0, usuario: str = '') -> str:
     msg = MENSAJES.get(motivo, '')
     if motivo == 'espera':
         msg = msg.format(min=_minutos(espera_s))
-    aviso = f'<p class="aviso" role="alert">{html.escape(msg)}</p>' if msg else ''
-    return f'''<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>HDA · Entrar</title>
-<style>
-:root {{ --fondo:#EEECE5; --sup:#FFFFFF; --borde:#CFC8B6; --texto:#1A2233; --texto2:#5A6474;
-        --marino:#13213A; --marino2:#24365A; --oro:#C9AE6E; --oro-texto:#8A6D2C; --foco:#7A5F22; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
-       background:var(--fondo); color:var(--texto);
-       font-family:'Lato', system-ui, -apple-system, 'Segoe UI', sans-serif; }}
-main {{ width:min(380px, 92vw); background:var(--sup); border:1px solid var(--borde);
-       border-top:4px solid var(--oro); border-radius:12px; padding:28px 28px 22px;
-       box-shadow:0 1px 3px rgba(19,33,58,.10); }}
-h1 {{ margin:0 0 4px; font-family:'Fraunces', Georgia, 'Times New Roman', serif;
-     color:var(--marino); font-size:26px; }}
-.sub {{ margin:0 0 20px; color:var(--texto2); font-size:14px; }}
-label {{ display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }}
-input {{ width:100%; padding:10px 12px; font-size:15px; border:1px solid var(--borde);
-        border-radius:8px; color:var(--texto); background:#fff; }}
-input:focus, button:focus {{ outline:2px solid var(--foco); outline-offset:2px; }}
-button {{ margin-top:20px; width:100%; padding:11px; font-size:15px; font-weight:700;
-         color:#fff; background:var(--marino); border:0; border-radius:8px; cursor:pointer; }}
-button:hover {{ background:var(--marino2); }}
-.aviso {{ margin:0 0 6px; padding:10px 12px; border-radius:8px; font-size:14px;
-         background:#F6EFDD; color:#5C4716; border:1px solid var(--oro); }}
-.pie {{ margin:18px 0 0; font-size:12px; color:var(--texto2); }}
-.pie a {{ color:var(--oro-texto); }}
-</style></head>
-<body><main>
-<h1>HDA</h1>
-<p class="sub">Analítica financiera · HopDesk</p>
-{aviso}
+    return documento('Entrar', f'''<p class="sub">Analítica financiera · HopDesk</p>
+{aviso_html(msg)}
 <form method="post" action="entrar" autocomplete="on">
 <label for="usuario">Usuario</label>
 <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none"
@@ -667,8 +730,7 @@ button:hover {{ background:var(--marino2); }}
        maxlength="{CONTRASENA_MAX}" required>
 <button type="submit">Entrar</button>
 </form>
-<p class="pie">¿No ves el formulario completo o no puedes entrar? <a href="./" target="_blank" rel="noopener">Abre HDA en su propia pestaña</a>.</p>
-</main></body></html>'''
+<p class="pie">¿No ves el formulario completo o no puedes entrar? <a href="./" target="_blank" rel="noopener">Abre HDA en su propia pestaña</a>.</p>''')
 
 
 # ---------------------------------------------------------------------------
@@ -705,6 +767,9 @@ def _es_seguro(scope, cab) -> bool:
     proto = cab.get('x-forwarded-proto', '').split(',')[0].strip().lower()
     return proto == 'https' or scope.get('scheme') in ('https', 'wss') or proto == ''
 
+
+# Las rutas que atiende la puerta (POST con Origin propio).
+PAGINAS_PROPIAS = ('/entrar', '/salir', '/usuarios', '/cuenta', '/invitacion')
 
 _CAB_PAGINA = [
     (b'content-type', b'text/html; charset=utf-8'),
@@ -751,10 +816,18 @@ class Middleware:
     """Envuelve la app ASGI. `local()` dice si se está en la máquina de
     desarrollo (sin puerta)."""
 
-    def __init__(self, app, puerta: Puerta, local: Callable[[], bool]):
+    def __init__(self, app, puerta: Puerta, local: Callable[[], bool], cuentas=None):
         self.app = app
         self.puerta = puerta
         self.local = local
+        self._cuentas = cuentas
+
+    @property
+    def cuentas(self):
+        if self._cuentas is None or self._cuentas.p is not self.puerta:
+            import usuarios_web
+            self._cuentas = usuarios_web.Cuentas(self.puerta)
+        return self._cuentas
 
     async def __call__(self, scope, receive, send):
         tipo = scope.get('type')
@@ -772,12 +845,16 @@ class Middleware:
             # Recargar después de un intento fallido (la URL quedó en /entrar).
             return await _responder(send, 303, b'', [(b'location', b'./'),
                                                      (b'cache-control', b'no-store')])
-        if tipo == 'http' and scope.get('method') == 'POST' and ruta in ('/entrar', '/salir'):
+        if tipo == 'http' and scope.get('method') == 'POST' and ruta in PAGINAS_PROPIAS:
             if not origen_ok(cab):
                 _registro(f'{ruta[1:]}: Origin rechazado')
                 return await _pagina(send, 403, pagina_entrada('origen'))
             if ruta == '/entrar':
                 return await self._entrar(receive, send, seguro)
+        if tipo == 'http' and ruta == '/invitacion' and scope.get('method') in ('GET', 'HEAD', 'POST'):
+            import usuarios_web
+            return await usuarios_web.atender(ruta, scope, receive, send, cab, self.cuentas, None, seguro)
+        if tipo == 'http' and scope.get('method') == 'POST' and ruta == '/salir':
             ok = await run_in_threadpool(self.puerta.salir, cookie_de(cab.get('cookie', '')))
             borrar = [(b'set-cookie', cookie_borrar(seguro).encode())]
             if not ok:
@@ -798,7 +875,7 @@ class Middleware:
             return await self.app(scope, receive, send)
 
         if sesion is None:
-            if ruta in ('/', '') and scope.get('method') in ('GET', 'HEAD'):
+            if ruta in ('/', '', '/usuarios', '/cuenta') and scope.get('method') in ('GET', 'HEAD'):
                 aviso = 'no_disponible' if motivo == 'no_disponible' else ''
                 extra = []
                 if motivo not in ('sin_cookie', 'no_disponible'):
@@ -807,6 +884,10 @@ class Middleware:
             return await _texto(send, 401, 'Sin sesión. Entra en la página principal de HDA.')
 
         scope['hda.sesion'] = sesion
+        if ruta in ('/usuarios', '/cuenta') and scope.get('method') in ('GET', 'HEAD', 'POST'):
+            import usuarios_web
+            return await usuarios_web.atender(ruta, scope, receive, send, cab, self.cuentas,
+                                              sesion, seguro)
         nueva = self.puerta.renovada(sesion)
         if nueva is None:
             return await self.app(scope, receive, send)

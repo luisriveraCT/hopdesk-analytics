@@ -212,13 +212,24 @@ def _etiqueta_almacen() -> str:
 
 
 MARCADOR = '<meta name="shiny-dependency-placeholder" content="">'
-# «Salir» de la puerta (puerta.py): un POST que revoca la sesión. Discreto, en
-# una esquina, sin tocar la plantilla del tablero.
-BOTON_SALIR = (
-    '<form method="post" action="salir" id="hda-salir" style="position:fixed;left:10px;'
-    'bottom:10px;z-index:2147483000;margin:0"><button type="submit" style="font:12px '
-    'system-ui,sans-serif;padding:4px 10px;border:1px solid #CFC8B6;border-radius:6px;'
-    'background:#fff;color:#13213A;cursor:pointer;opacity:.85">Salir</button></form>')
+# La barra de la cuenta (puerta.py y usuarios_web.py): «Mi cuenta», «Usuarios»
+# (solo el administrador) y «Salir», un POST que revoca la sesión. Discreta, en
+# una esquina, sin tocar la plantilla del tablero. El tablero se guarda con un
+# marcador y app_ui() pone la barra de quien pide la página.
+MARCA_BARRA = '<!--hda-barra-->'
+_ESTILO_ENLACE = ('font:12px system-ui,sans-serif;padding:4px 10px;border:1px solid #CFC8B6;'
+                  'border-radius:6px;background:#fff;color:#13213A;cursor:pointer;'
+                  'text-decoration:none;margin-right:6px')
+
+
+def barra_cuenta(sesion) -> str:
+    admin = sesion is not None and repo.puede(sesion.rol, 'administrar_usuarios')
+    usuarios = (f'<a href="usuarios" style="{_ESTILO_ENLACE}">Usuarios</a>' if admin else '')
+    return ('<div id="hda-barra" style="position:fixed;left:10px;bottom:10px;z-index:2147483000;'
+            'opacity:.85;display:flex;align-items:center">'
+            f'<a href="cuenta" style="{_ESTILO_ENLACE}">Mi cuenta</a>{usuarios}'
+            '<form method="post" action="salir" id="hda-salir" style="margin:0">'
+            f'<button type="submit" style="{_ESTILO_ENLACE}">Salir</button></form></div>')
 _servido = {'crudo': None, 'texto': None}
 
 
@@ -250,7 +261,7 @@ def _html_actual():
         f'<meta name="almacen-activo" content="{_etiqueta_almacen()}">\n' + MARCADOR,
         1)
     if not TABLERO_LOCAL and texto.count('</body>') == 1:
-        texto = texto.replace('</body>', BOTON_SALIR + '</body>', 1)
+        texto = texto.replace('</body>', MARCA_BARRA + '</body>', 1)
     _servido['crudo'], _servido['texto'] = html, texto
     return texto
 
@@ -258,8 +269,12 @@ def _html_actual():
 # Una FUNCIÓN y no un valor: Shiny la llama en cada petición, y es ahí donde
 # se nota que hubo una publicación nueva. Como valor, el tablero se quedaba
 # congelado en el que hubiera al arrancar el proceso.
-def app_ui(request):                                         # noqa: ARG001
-    return ui.page_html(_html_actual())
+def app_ui(request):
+    texto = _html_actual()
+    if MARCA_BARRA in texto:
+        scope = getattr(request, 'scope', None) or {}
+        texto = texto.replace(MARCA_BARRA, barra_cuenta(puerta.sesion_de_scope(scope)), 1)
+    return ui.page_html(texto)
 
 
 _html_actual()      # falla pronto si lo que hay publicado no sirve
