@@ -125,7 +125,7 @@ class Empresa:
     # justo lo que nadie puede verificar de memoria.
     #
     # `rfcs_alternos` existe porque el maestro de socios de SAP tiene erratas
-    # reales: en un mismo cliente conviven DAL00010112A y DAL000101I2A (un 1 donde va
+    # reales: en un mismo cliente conviven AAA010101AA1 y AAA010101AAI (un 1 donde va
     # una I) para la misma empresa. Corregirlas en el ERP es lo correcto;
     # mientras tanto, reconocerlas evita perder facturas.
     #
