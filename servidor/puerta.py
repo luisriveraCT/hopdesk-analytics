@@ -775,7 +775,12 @@ _CAB_PAGINA = [
     (b'content-type', b'text/html; charset=utf-8'),
     (b'cache-control', b'no-store'),
     (b'x-content-type-options', b'nosniff'),
-    (b'referrer-policy', b'no-referrer'),
+    # same-origin y NO no-referrer: con no-referrer el navegador manda
+    # «Origin: null» en los POST (Fetch, «append a request Origin header»),
+    # origen_ok() lo rechaza y nadie puede entrar. same-origin conserva el
+    # Origin en los POST propios y no manda la URL (con el enlace de una
+    # invitación) a ningún otro sitio.
+    (b'referrer-policy', b'same-origin'),
     (b'content-security-policy',
      b"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'"),
 ]

@@ -418,6 +418,10 @@ def prueba_middleware():
     st, cab, cuerpo = H(mw, '/')
     assert st == 200 and b'name="contrasena"' in cuerpo and b'TABLERO' not in cuerpo
     assert cab['cache-control'] == ['no-store'] and not interior.scopes
+    # Con «no-referrer» Chrome manda «Origin: null» en el POST de la entrada y
+    # nadie entra (se vio en Chrome el 2026-12-25): la política debe conservar
+    # el Origin en los POST del mismo sitio.
+    assert cab['referrer-policy'] == ['same-origin'], cab.get('referrer-policy')
     for ruta in ('/datos/rows-2026.json', '/session/abc/upload/x', '/lib/shiny.js', '/otra'):
         st, _, cuerpo = H(mw, ruta)
         assert st == 401 and b'TABLERO' not in cuerpo, ruta
