@@ -89,6 +89,7 @@ def pagina_usuarios(padron: dict, modo_correo: str, mensaje: str = '', clase: st
                          else _boton('desactivar', u, 'Desactivar'))
             acciones += (_boton('quitar_candado', u, 'Quitar candado') if c.get('candado') is True
                          else _boton('candado', u, 'Candado'))
+            acciones += _boton('quitar_huellas', u, 'Quitar huellas')
         filas.append(f'<tr><td><b>{_e(u)}</b></td><td>{_e(c.get("nombre"))}<br>'
                      f'<span class="sub">{_e(c.get("correo"))}</span></td><td>{_e(c.get("rol"))}</td>'
                      f'<td>{_e(ESTADOS[est])}</td><td>{acciones}</td></tr>')
@@ -124,7 +125,11 @@ def pagina_usuarios(padron: dict, modo_correo: str, mensaje: str = '', clase: st
     return puerta.documento('Usuarios', cuerpo, ancho=980)
 
 
-def pagina_cuenta(usuario: str, mensaje: str = '', clase: str = 'aviso') -> str:
+MENSAJE_PASSKEY_NUEVA = 'Listo: ya puedes entrar con la huella o Face ID de este aparato.'
+
+
+def pagina_cuenta(usuario: str, mensaje: str = '', clase: str = 'aviso', llaves=None,
+                  con_passkey: bool = False) -> str:
     cuerpo = f'''<p class="sub">Mi cuenta · {_e(usuario)} · <a href="./">volver al tablero</a></p>
 {puerta.aviso_html(mensaje, clase)}
 <form method="post" action="cuenta">
@@ -137,7 +142,10 @@ def pagina_cuenta(usuario: str, mensaje: str = '', clase: str = 'aviso') -> str:
 <input id="repetir" name="repetir" type="password" autocomplete="new-password" maxlength="{puerta.CONTRASENA_MAX}" required>
 <button type="submit">Cambiar contraseña</button></form>
 <p class="pie">Al cambiarla se cierran tus sesiones en otros navegadores.</p>'''
-    return puerta.documento('Mi cuenta', cuerpo)
+    if llaves is not None:
+        import passkeys_web
+        cuerpo += '\n' + passkeys_web.bloque_cuenta(llaves, con_passkey)
+    return puerta.documento('Mi cuenta', cuerpo, passkey=con_passkey)
 
 
 def pagina_invitacion(token: str, usuario: str, tipo: str, mensaje: str = '') -> str:
@@ -255,6 +263,10 @@ class Cuentas:
                 msg, enlace = self._enlace(u, 'invitacion' if acc == 'reenviar' else 'restablecer',
                                            por, base, cuenta)
                 return msg, 'bien', enlace
+            if acc == 'quitar_huellas':
+                import passkeys
+                n = passkeys.Passkeys(self.p).quitar(u, por)
+                return (f'Se quitaron {n} passkeys de {u}.' if n else f'{u} no tenía passkeys.'), 'bien', ''
             if acc == 'rol':
                 rol = f.get('rol', '')
                 if rol not in ROLES_INVITABLES:
@@ -355,14 +367,33 @@ async def atender(ruta: str, scope, receive, send, cab, cuentas: Cuentas, sesion
                                                                  inv['tipo'], msg))
 
     if ruta == '/cuenta':
+        import passkeys
+        import passkeys_web
+        pk = passkeys.Passkeys(cuentas.p)
+        con = await run_in_threadpool(passkeys_web.encendidas_aqui, pk, cab)
+
+        async def mostrar(estado, msg='', clase='aviso', extra=()):
+            try:
+                llaves = await run_in_threadpool(pk.de_usuario, sesion.usuario)
+            except Exception as e:                           # noqa: BLE001
+                puerta._registro(f'cuenta: no se pudieron leer las passkeys ({type(e).__name__})')
+                llaves = None
+            return await puerta._pagina(send, estado, pagina_cuenta(sesion.usuario, msg, clase, llaves, con),
+                                        extra, con_script=con)
         if metodo != 'POST':
-            return await puerta._pagina(send, 200, pagina_cuenta(sesion.usuario))
+            return await mostrar(200, MENSAJE_PASSKEY_NUEVA if f.get('passkey') == '1' else '', 'bien')
+        if f.get('accion') == 'quitar_passkey':
+            try:
+                n = await run_in_threadpool(pk.quitar, sesion.usuario, sesion.usuario, f.get('id', ''))
+            except Exception as e:                           # noqa: BLE001
+                puerta._registro(f'cuenta: no se pudo quitar la passkey ({type(e).__name__})')
+                return await mostrar(503, puerta.MENSAJES['no_disponible'])
+            return await mostrar(200, 'Se quitó la passkey.' if n else 'Esa passkey ya no estaba.', 'bien')
         ok, msg, galleta = await run_in_threadpool(cuentas.cambiar_propia, sesion, f)
         if not ok:
-            return await puerta._pagina(send, 400, pagina_cuenta(sesion.usuario, msg))
+            return await mostrar(400, msg)
         valor = puerta.cookie_valor(galleta, puerta.DESLIZANTE_S, seguro).encode()
-        return await puerta._pagina(send, 200, pagina_cuenta(sesion.usuario, msg, 'bien'),
-                                    [(b'set-cookie', valor)])
+        return await mostrar(200, msg, 'bien', [(b'set-cookie', valor)])
 
     # /usuarios
     if not cuentas.es_admin(sesion):

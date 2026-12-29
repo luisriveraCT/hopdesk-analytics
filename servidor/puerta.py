@@ -698,10 +698,12 @@ td select { width:auto; padding:3px 6px; font-size:12px; }
 """
 
 
-def documento(titulo: str, cuerpo: str, ancho: int = 380) -> str:
+def documento(titulo: str, cuerpo: str, ancho: int = 380, passkey: bool = False) -> str:
     """Una página propia de HDA (entrada, cuenta, invitación, Usuarios): sin
-    fuentes, scripts ni nada externo."""
-    return (f'<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8">\n'
+    fuentes ni nada externo. Solo con `passkey` lleva el script propio de las
+    passkeys (passkeys_web.JS), y la CSP de esa página lo permite."""
+    marca = ' data-passkey="si"' if passkey else ''
+    return (f'<!DOCTYPE html>\n<html lang="es"{marca}><head><meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<meta name="robots" content="noindex">\n<title>HDA · {html.escape(titulo)}</title>\n'
             f'<style>{ESTILO}</style></head>\n'
@@ -715,7 +717,7 @@ def aviso_html(msg: str, clase: str = 'aviso') -> str:
     return f'<p class="{clase}" role="{papel}">{html.escape(msg)}</p>'
 
 
-def pagina_entrada(motivo: str = '', espera_s: int = 0, usuario: str = '') -> str:
+def pagina_entrada(motivo: str = '', espera_s: int = 0, usuario: str = '', passkey: bool = False) -> str:
     msg = MENSAJES.get(motivo, '')
     if motivo == 'espera':
         msg = msg.format(min=_minutos(espera_s))
@@ -730,7 +732,13 @@ def pagina_entrada(motivo: str = '', espera_s: int = 0, usuario: str = '') -> st
        maxlength="{CONTRASENA_MAX}" required>
 <button type="submit">Entrar</button>
 </form>
-<p class="pie">¿No ves el formulario completo o no puedes entrar? <a href="./" target="_blank" rel="noopener">Abre HDA en su propia pestaña</a>.</p>''')
+{_bloque_passkey_entrada() if passkey else ''}
+<p class="pie">¿No ves el formulario completo o no puedes entrar? <a href="./" target="_blank" rel="noopener">Abre HDA en su propia pestaña</a>.</p>''', passkey=passkey)
+
+
+def _bloque_passkey_entrada() -> str:
+    import passkeys_web
+    return passkeys_web.bloque_entrada()
 
 
 # ---------------------------------------------------------------------------
@@ -769,7 +777,8 @@ def _es_seguro(scope, cab) -> bool:
 
 
 # Las rutas que atiende la puerta (POST con Origin propio).
-PAGINAS_PROPIAS = ('/entrar', '/salir', '/usuarios', '/cuenta', '/invitacion')
+PAGINAS_PROPIAS = ('/entrar', '/salir', '/usuarios', '/cuenta', '/invitacion',
+                   '/passkey/entrar', '/passkey/opciones_alta', '/passkey/alta')
 
 _CAB_PAGINA = [
     (b'content-type', b'text/html; charset=utf-8'),
@@ -798,8 +807,13 @@ async def _texto(send, estado: int, texto: str, extra=()) -> None:
                       (b'cache-control', b'no-store')] + list(extra))
 
 
-async def _pagina(send, estado: int, html_: str, extra=()) -> None:
-    await _responder(send, estado, html_.encode('utf-8'), _CAB_PAGINA + list(extra))
+async def _pagina(send, estado: int, html_: str, extra=(), con_script: bool = False) -> None:
+    cab = _CAB_PAGINA
+    if con_script:
+        import passkeys_web
+        cab = [c for c in _CAB_PAGINA if c[0] != b'content-security-policy'] + \
+              [(b'content-security-policy', passkeys_web.CSP_CON_SCRIPT)]
+    await _responder(send, estado, html_.encode('utf-8'), cab + list(extra))
 
 
 async def _cuerpo(receive, limite: int) -> Optional[bytes]:
@@ -826,6 +840,18 @@ class Middleware:
         self.puerta = puerta
         self.local = local
         self._cuentas = cuentas
+        self._passkeys = None
+
+    @property
+    def passkeys(self):
+        if self._passkeys is None or self._passkeys.p is not self.puerta:
+            import passkeys
+            self._passkeys = passkeys.Passkeys(self.puerta)
+        return self._passkeys
+
+    def _con_passkey(self, cab) -> bool:
+        import passkeys_web
+        return passkeys_web.encendidas_aqui(self.passkeys, cab)
 
     @property
     def cuentas(self):
@@ -855,7 +881,10 @@ class Middleware:
                 _registro(f'{ruta[1:]}: Origin rechazado')
                 return await _pagina(send, 403, pagina_entrada('origen'))
             if ruta == '/entrar':
-                return await self._entrar(receive, send, seguro)
+                return await self._entrar(receive, send, seguro, cab)
+        if tipo == 'http' and ruta in ('/passkeys.js', '/passkey/opciones', '/passkey/entrar'):
+            import passkeys_web
+            return await passkeys_web.atender(ruta, scope, receive, send, cab, self.passkeys, None, seguro)
         if tipo == 'http' and ruta == '/invitacion' and scope.get('method') in ('GET', 'HEAD', 'POST'):
             import usuarios_web
             return await usuarios_web.atender(ruta, scope, receive, send, cab, self.cuentas, None, seguro)
@@ -885,10 +914,14 @@ class Middleware:
                 extra = []
                 if motivo not in ('sin_cookie', 'no_disponible'):
                     extra = [(b'set-cookie', cookie_borrar(seguro).encode())]
-                return await _pagina(send, 200, pagina_entrada(aviso), extra)
+                pk = await run_in_threadpool(self._con_passkey, cab)
+                return await _pagina(send, 200, pagina_entrada(aviso, passkey=pk), extra, con_script=pk)
             return await _texto(send, 401, 'Sin sesión. Entra en la página principal de HDA.')
 
         scope['hda.sesion'] = sesion
+        if tipo == 'http' and ruta in ('/passkey/opciones_alta', '/passkey/alta'):
+            import passkeys_web
+            return await passkeys_web.atender(ruta, scope, receive, send, cab, self.passkeys, sesion, seguro)
         if ruta in ('/usuarios', '/cuenta') and scope.get('method') in ('GET', 'HEAD', 'POST'):
             import usuarios_web
             return await usuarios_web.atender(ruta, scope, receive, send, cab, self.cuentas,
@@ -904,7 +937,7 @@ class Middleware:
             await send(m)
         return await self.app(scope, receive, enviar)
 
-    async def _entrar(self, receive, send, seguro):
+    async def _entrar(self, receive, send, seguro, cab=None):
         from starlette.concurrency import run_in_threadpool
         crudo = await _cuerpo(receive, MAX_CUERPO)
         if crudo is None:
@@ -922,7 +955,9 @@ class Middleware:
                                                      (b'cache-control', b'no-store')])
         estado = {'espera': 429, 'no_disponible': 503}.get(r.motivo, 401)
         recordado = normalizar_usuario(usuario) if usuario_valido(normalizar_usuario(usuario)) else ''
-        return await _pagina(send, estado, pagina_entrada(r.motivo, r.espera_s, recordado))
+        pk = await run_in_threadpool(self._con_passkey, cab or {})
+        return await _pagina(send, estado, pagina_entrada(r.motivo, r.espera_s, recordado, passkey=pk),
+                             con_script=pk)
 
 
 def sesion_de_scope(scope) -> Optional[Sesion]:

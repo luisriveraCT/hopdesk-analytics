@@ -340,6 +340,150 @@ def prueba_nada_sensible():
         assert secreto and secreto not in salida
 
 
+# ---------------------------------------------------------------------------
+# Por la app REAL (ASGI): rutas, Origin, CSP, cookie, Mi cuenta, Usuarios
+# ---------------------------------------------------------------------------
+import asyncio                                                  # noqa: E402
+from urllib.parse import urlencode                              # noqa: E402
+
+import passkeys_web                                             # noqa: E402
+
+
+def _scope(ruta, metodo='GET', cab=(), host=RP, qs=b''):
+    h = [(b'host', host.encode())] + [(k.encode(), v.encode()) for k, v in cab]
+    return {'type': 'http', 'method': metodo, 'path': ruta, 'raw_path': ruta.encode(), 'query_string': qs,
+            'headers': h, 'root_path': '', 'scheme': 'https', 'server': (host, 443), 'client': ('c', 1),
+            'http_version': '1.1', 'asgi': {'version': '3.0'}}
+
+
+def A(asgi, ruta, metodo='GET', cab=(), cuerpo=b'', host=RP, qs=b''):
+    mensajes = []
+
+    async def recibir():
+        return {'type': 'http.request', 'body': cuerpo, 'more_body': False}
+
+    async def enviar(m):
+        mensajes.append(m)
+    asyncio.run(asgi(_scope(ruta, metodo, cab, host, qs), recibir, enviar))
+    ini = next(m for m in mensajes if m['type'] == 'http.response.start')
+    c = {}
+    for k, v in ini.get('headers') or []:
+        c.setdefault(k.decode().lower(), []).append(v.decode())
+    return ini['status'], c, b''.join(m.get('body', b'') for m in mensajes if m['type'] == 'http.response.body')
+
+
+class Interior:
+    async def __call__(self, scope, receive, send):
+        await send({'type': 'http.response.start', 'status': 200, 'headers': [(b'content-type', b'text/plain')]})
+        await send({'type': 'http.response.body', 'body': b'TABLERO'})
+
+
+ORIG = ('origin', ORIGEN)
+
+
+def _mw():
+    pk, p, alm, notas, reloj, d = _montar()
+    return puerta.Middleware(Interior(), p, lambda: False), pk, p, alm, notas
+
+
+def _galleta(c):
+    for v in c.get('set-cookie', []):
+        if v.startswith(puerta.COOKIE + '='):
+            return v.split(';')[0]
+    return None
+
+
+def _sesion_de(mw, u='luis', clave=CLAVE_LUIS):
+    st, c, _ = A(mw, '/entrar', 'POST', [ORIG], urlencode({'usuario': u, 'contrasena': clave}).encode())
+    assert st == 303
+    return ('cookie', _galleta(c))
+
+
+def prueba_web_entrada_con_y_sin_passkeys():
+    mw, *_ = _mw()
+    st, c, cuerpo = A(mw, '/')
+    csp = c['content-security-policy'][0]
+    assert st == 200 and b'data-passkey="si"' in cuerpo and b'id="hda-passkey-entrar"' in cuerpo
+    assert b'<script src="passkeys.js"></script>' in cuerpo and "script-src 'self'" in csp and "connect-src 'self'" in csp
+    st, c, cuerpo = A(mw, '/', host='01a0f415.share.connect.posit.cloud')
+    assert b'data-passkey' not in cuerpo and b'<script' not in cuerpo, 'en otro host, sin botón ni script'
+    assert 'script-src' not in c['content-security-policy'][0]
+    mw2, pk2, p2, alm2, _ = _mw()
+    alm2.base.escribir(passkeys.RUTA_RP, None, alm2.base.version(passkeys.RUTA_RP))
+    st, c, cuerpo = A(mw2, '/')
+    assert b'<script' not in cuerpo and 'script-src' not in c['content-security-policy'][0], 'apagadas: sin script'
+    st, c, cuerpo = A(mw, '/entrar', 'POST', [ORIG], urlencode({'usuario': 'luis', 'contrasena': 'mala'}).encode())
+    assert st == 401 and b'hda-passkey-entrar' in cuerpo, 'la entrada fallida también ofrece la huella'
+
+
+def prueba_web_script_y_opciones():
+    mw, *_ = _mw()
+    st, c, cuerpo = A(mw, '/passkeys.js')
+    assert st == 200 and c['content-type'][0].startswith('application/javascript') and b'navigator.credentials' in cuerpo
+    st, c, cuerpo = A(mw, '/passkey/opciones')
+    assert st == 200 and 'challenge' in json.loads(cuerpo) and json.loads(cuerpo)['rpId'] == RP
+    st, _, cuerpo = A(mw, '/passkey/opciones', host='otro.example')
+    assert st == 204 and cuerpo == b''
+
+
+def prueba_web_entrar_y_alta():
+    mw, pk, p, alm, notas = _mw()
+    a = Aparato()
+    # Sin sesión no hay alta.
+    st, _, _ = A(mw, '/passkey/opciones_alta', 'POST', [ORIG])
+    assert st == 401
+    ses = _sesion_de(mw)
+    st, _, _ = A(mw, '/passkey/opciones_alta', 'POST', [ses])
+    assert st == 403, 'sin Origin'
+    st, _, op = A(mw, '/passkey/opciones_alta', 'POST', [ORIG, ses])
+    assert st == 200 and json.loads(op)['user']['name'] == 'luis'
+    alta = json.dumps({'respuesta': json.loads(a.crear(op.decode())), 'nombre': 'Laptop'}).encode()
+    st, _, cuerpo = A(mw, '/passkey/alta', 'POST', [ORIG, ses], alta)
+    assert st == 200 and json.loads(cuerpo)['ok'] is True
+    assert [x['nombre'] for x in pk.de_usuario('luis')] == ['Laptop']
+    # Entrar con ella, por la puerta.
+    st, _, op = A(mw, '/passkey/opciones')
+    resp = a.firmar(op.decode(), 'luis').encode()
+    st, _, _ = A(mw, '/passkey/entrar', 'POST', [], resp)
+    assert st == 403, 'sin Origin no entra'
+    st, _, op = A(mw, '/passkey/opciones')
+    st, c, cuerpo = A(mw, '/passkey/entrar', 'POST', [ORIG], a.firmar(op.decode(), 'luis').encode())
+    galleta = _galleta(c)
+    assert st == 200 and json.loads(cuerpo) == {'ok': True} and galleta
+    assert 'HttpOnly' in c['set-cookie'][0] and 'Secure' in c['set-cookie'][0] and 'SameSite=Lax' in c['set-cookie'][0]
+    st, _, cuerpo = A(mw, '/', cab=[('cookie', galleta)])
+    assert st == 200 and cuerpo == b'TABLERO'
+    st, c, cuerpo = A(mw, '/passkey/entrar', 'POST', [ORIG], b'{"id": "x", "response": {}}')
+    assert st == 401 and not c.get('set-cookie')
+    st, _, _ = A(mw, '/passkey/entrar', 'POST', [ORIG], b'x' * (passkeys.MAX_RESPUESTA + 1000))
+    assert st == 413
+
+
+def prueba_web_cuenta_y_usuarios():
+    mw, pk, p, alm, notas = _mw()
+    a, b = Aparato(), Aparato()
+    assert pk.alta('luis', a.crear(pk.opciones_alta('luis')), 'Teléfono') == ''
+    assert pk.alta('ana', b.crear(pk.opciones_alta('ana')), 'Tableta') == ''
+    ses = _sesion_de(mw)
+    st, c, cuerpo = A(mw, '/cuenta', cab=[ses])
+    assert st == 200 and 'Teléfono'.encode() in cuerpo and b'Tableta' not in cuerpo, 'solo las propias'
+    assert b'hda-passkey-agregar' in cuerpo and "script-src 'self'" in c['content-security-policy'][0]
+    st, _, cuerpo = A(mw, '/cuenta', 'POST', [ORIG, ses],
+                      urlencode({'accion': 'quitar_passkey', 'id': b64u(b.id)}).encode())
+    assert st == 200 and len(pk.de_usuario('ana')) == 1, 'no se quita la passkey de otra persona'
+    st, _, cuerpo = A(mw, '/cuenta', 'POST', [ORIG, ses],
+                      urlencode({'accion': 'quitar_passkey', 'id': b64u(a.id)}).encode())
+    assert st == 200 and pk.de_usuario('luis') == [] and 'Se quitó'.encode() in cuerpo
+    st, c, cuerpo = A(mw, '/usuarios', cab=[ses])
+    assert st == 200 and b'Quitar huellas' in cuerpo and 'script-src' not in c['content-security-policy'][0]
+    st, _, cuerpo = A(mw, '/usuarios', 'POST', [ORIG, ses], urlencode({'accion': 'quitar_huellas', 'usuario': 'ana'}).encode())
+    assert st == 200 and pk.de_usuario('ana') == [] and 'Se quitaron 1'.encode() in cuerpo
+    ses_ana = _sesion_de(mw, 'ana', CLAVE_ANA)
+    assert pk.alta('luis', Aparato().crear(pk.opciones_alta('luis'))) == ''
+    st, _, _ = A(mw, '/usuarios', 'POST', [ORIG, ses_ana], urlencode({'accion': 'quitar_huellas', 'usuario': 'luis'}).encode())
+    assert st == 403 and len(pk.de_usuario('luis')) == 1, 'solo el administrador quita huellas de otros'
+
+
 def correr():
     casos = [v for k, v in globals().items() if k.startswith('prueba_') and callable(v)]
     fallos = 0
