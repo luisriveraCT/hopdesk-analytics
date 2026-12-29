@@ -205,6 +205,8 @@ def prueba_alta_reto_de_otra_persona_y_repetida():
     b = Aparato()
     assert pk.alta('ana', b.crear(pk.opciones_alta('luis'))) == 'reto', 'el reto de alta es de esa persona'
     assert pk.alta('luis', a.crear(pk.opciones_alta('luis'))) == 'repetida'
+    assert pk.alta('luis', Aparato().crear(pk.opciones_alta('luis'), uv=False)) == 'firma', 'alta sin verificación del usuario'
+    assert pk.alta('luis', Aparato().crear(pk.opciones_alta('luis'), origen='https://otro.com')) == 'firma', 'alta desde otro origen'
     assert len(alm.base.leer(passkeys.RUTA_TABLA)[0]['llaves']) == 1
 
 
@@ -238,6 +240,10 @@ def prueba_reto_vence_proposito_y_firma():
     assert not pk.entrar(a.firmar(op, 'luis')).ok, 'reto vencido'
     alta = pk.opciones_alta('luis')
     assert not pk.entrar(a.firmar(alta, 'luis')).ok, 'un reto de alta no sirve para entrar'
+    # Mismo reto pero con otro propósito (alta sin persona): solo el propósito lo distingue.
+    o = json.loads(pk.opciones_entrada())
+    o['challenge'] = b64u(pk._reto('alta', ''))
+    assert not pk.entrar(a.firmar(json.dumps(o), 'luis')).ok, 'el propósito del reto cuenta'
     o = json.loads(pk.opciones_entrada())
     reto = bytearray(base64.urlsafe_b64decode(o['challenge'] + '=='))
     reto[0] ^= 1
