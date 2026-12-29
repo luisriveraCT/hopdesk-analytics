@@ -502,6 +502,35 @@ def prueba_script_passkeys():
     assert rc == 0 and 'ya estaban' in out
 
 
+
+def prueba_actos_declarados():
+    """Todo acto que el servidor anota existe en bitacora_cambios.ACTOS: uno sin
+    declarar no se guarda (ActoDesconocido) y la puerta solo lo deja en el
+    registro del servidor. Revisa el código: las llamadas a *_anotar(...) y
+    a registrar(...) con el acto escrito como texto."""
+    import ast
+    import glob
+    import bitacora_cambios as bc
+    usados = {}
+    for ruta in glob.glob(os.path.join(AQUI, '*.py')):
+        if os.path.basename(ruta).startswith('prueba_'):
+            continue
+        arbol = ast.parse(open(ruta, encoding='utf-8').read())
+        for nodo in ast.walk(arbol):
+            if not isinstance(nodo, ast.Call):
+                continue
+            f = nodo.func
+            nombre = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else '')
+            textos = [a.value for a in nodo.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            if nombre.endswith('_anotar') or nombre == 'registrar':
+                for t in textos[:1]:
+                    usados.setdefault(t, os.path.basename(ruta))
+    for esperado in ('passkey_alta', 'passkeys_quitadas', 'passkeys_config', 'entrada', 'alta_usuario'):
+        assert esperado in usados, f'la revisión no encontró {esperado}: {sorted(usados)}'
+    faltan = {a: r for a, r in usados.items() if a not in bc.ACTOS}
+    assert not faltan, f'actos sin declarar en ACTOS: {faltan}'
+
+
 def correr():
     casos = [v for k, v in globals().items() if k.startswith('prueba_') and callable(v)]
     fallos = 0

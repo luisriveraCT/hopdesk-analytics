@@ -81,6 +81,10 @@ ACTOS = {
     'alta_usuario':    'Dio de alta una cuenta',
     'cambio_usuario':  'Cambió una cuenta (rol, activa, candado o contraseña)',
     'invitacion':      'Emitió un enlace de invitación o de restablecimiento (nunca se anota el enlace)',
+    # Las passkeys (servidor/passkeys.py y alta_usuario.py passkeys).
+    'passkey_alta':      'Registró una passkey (huella o Face ID) en un aparato',
+    'passkeys_quitadas': 'Quitó passkeys de una cuenta',
+    'passkeys_config':   'Encendió o apagó las passkeys (dominio)',
 }
 
 
