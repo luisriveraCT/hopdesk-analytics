@@ -99,6 +99,32 @@ def ejecutar(args, almacen, leer=getpass.getpass) -> int:
         print('Listo: llave de correo guardada en config/' + correo.RUTA + '.')
         return 0
 
+    if args.accion == 'passkeys':
+        import passkeys
+        dominio = (args.dominio or '').strip().lower()
+        if dominio == 'apagar':
+            actual, v = almacen.leer(passkeys.RUTA_RP)
+            if passkeys.rp_de(actual) is None:
+                print('Las passkeys ya estaban apagadas.')
+                return 0
+            almacen.escribir(passkeys.RUTA_RP, None, v)
+            _anotar(almacen, 'passkeys_config', {'activo': False})
+            print('Listo: passkeys apagadas. Las guardadas se conservan; nadie entra con ellas.')
+            return 0
+        datos = {'rp_id': dominio}
+        if args.origen:
+            datos['origen'] = args.origen.strip().lower()
+        rp = passkeys.rp_de(datos)
+        if rp is None:
+            print('Dominio u origen no válido (https://<dominio> o http://localhost; sin IP). '
+                  'No se cambió nada.')
+            return 1
+        almacen.escribir(passkeys.RUTA_RP, rp, almacen.version(passkeys.RUTA_RP))
+        _anotar(almacen, 'passkeys_config', {'activo': True, 'rp_id': rp['rp_id'], 'origen': rp['origen']})
+        print(f'Listo: passkeys encendidas para {rp["origen"]}. Cambiar de dominio después '
+              'deja inservibles las ya guardadas.')
+        return 0
+
     if args.accion == 'lista':
         datos, _ = almacen.leer(puerta.RUTA_PADRON)
         for nombre, c in sorted(((datos or {}).get('usuarios') or {}).items()):
@@ -179,6 +205,9 @@ def analizador() -> argparse.ArgumentParser:
         sub.add_parser(nombre).add_argument('usuario')
     sub.add_parser('lista')
     sub.add_parser('correo')
+    p = sub.add_parser('passkeys', help='encender las passkeys en un dominio, o «apagar»')
+    p.add_argument('dominio')
+    p.add_argument('--origen', default='')
     return a
 
 

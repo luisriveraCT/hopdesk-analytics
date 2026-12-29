@@ -484,6 +484,24 @@ def prueba_web_cuenta_y_usuarios():
     assert st == 403 and len(pk.de_usuario('luis')) == 1, 'solo el administrador quita huellas de otros'
 
 
+
+def prueba_script_passkeys():
+    """alta_usuario.py passkeys <dominio> | apagar: escribe acceso/passkeys_rp.json."""
+    import prueba_puerta as pp
+    alm = pp._almacen()
+    rc, out = pp._script(alm, ['passkeys', '10.0.0.1'], [])
+    assert rc == 1 and alm.leer(passkeys.RUTA_RP)[0] is None, 'IP: no se escribe nada'
+    rc, out = pp._script(alm, ['passkeys', 'analytics.hopdesk.app'], [])
+    assert rc == 0 and alm.leer(passkeys.RUTA_RP)[0] == {'rp_id': 'analytics.hopdesk.app',
+                                                          'origen': 'https://analytics.hopdesk.app'}
+    rc, out = pp._script(alm, ['passkeys', 'hopdesk.app', '--origen', 'https://otro.example'], [])
+    assert rc == 1 and alm.leer(passkeys.RUTA_RP)[0]['rp_id'] == 'analytics.hopdesk.app', 'origen ajeno'
+    rc, out = pp._script(alm, ['passkeys', 'apagar'], [])
+    assert rc == 0 and passkeys.rp_de(alm.leer(passkeys.RUTA_RP)[0]) is None
+    rc, out = pp._script(alm, ['passkeys', 'apagar'], [])
+    assert rc == 0 and 'ya estaban' in out
+
+
 def correr():
     casos = [v for k, v in globals().items() if k.startswith('prueba_') and callable(v)]
     fallos = 0
