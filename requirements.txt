@@ -12,3 +12,5 @@ cryptography>=42.0
 # Modelos de series (ARIMA/SARIMA, ADF, KPSS, Ljung-Box) de la vista de
 # análisis. Trae consigo numpy, scipy y pandas.
 statsmodels>=0.14
+# Passkeys (servidor/passkeys.py): valida el alta y la firma de WebAuthn. Trae cbor2.
+webauthn>=2.0
